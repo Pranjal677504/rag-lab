@@ -1,6 +1,6 @@
 # What failed and why
 
-This documents the original baseline. The current offline code uses syntax-aware tokens, BM25 as its default retriever, and a two-sentence extractive passage selector. See `results/results.md` and `results/results_heldout.md` for current scores.
+This documents the original baseline. The current offline code uses syntax-aware tokens, BM25 as its default retriever, and a short-passage extractive selector with abstention checks. See `results/results.md` and `results/results_heldout.md` for current scores.
 
 **Setup.** 30 PEPs, 1,149 chunks, 40 answerable and 5 unanswerable questions. No neural embeddings or LLM were used for the numbers below.
 
@@ -32,7 +32,9 @@ Extractive answers are copied from the context, so an overlap judge would rate t
 ## Limits
 One author wrote the questions and judge cases with the documents in view. The evidence regexes are sometimes loose ("java") or strict. n = 40 is small.
 
+The latest local revision retains short answers such as "Readability counts," gives more weight to distinctive question terms, and abstains when retrieval supplies only generic overlap. Its evidence proxy is 16/40 on development and 7/8 on the earlier held-out set; unanswerable abstention is 5/5 and 2/2. The held-out failures were examined while making this revision, so these numbers are regression results. One answerable question now abstains because its evidence is outside the default top-five chunks.
+
 ## Next
-1. Manually grade the reference answers and supporting quotes in the held-out per-question CSV; the regex metric is only a proxy.
+1. Create a new untouched test set and manually grade its answers; the regex metric is only a proxy.
 2. Run `--llm` and compare its answer quality and faithfulness judge with the offline baseline and 18 judge traps.
 3. Expand the held-out set, especially unanswerable questions, before tuning abstention thresholds or adding a reranker.

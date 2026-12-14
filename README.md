@@ -31,7 +31,7 @@ python evaluate.py --llm    # writes results/results_llm.md
 
 ## Results (offline run)
 
-See [development results](results/results.md), [held-out results](results/results_heldout.md), and [WRITEUP.md](WRITEUP.md). The held-out set was written before the answer-selection change; it is small, so treat its scores as a check rather than a definitive estimate.
+See [development results](results/results.md), [held-out results](results/results_heldout.md), and [WRITEUP.md](WRITEUP.md). The held-out set was written before the first answer-selection change, but its individual failures were inspected during this revision. It is now a regression set, not an untouched estimate of performance.
 
 | retriever (200-word chunks) | dev hit@5 | held-out hit@5 |
 |---|---:|---:|
@@ -39,7 +39,7 @@ See [development results](results/results.md), [held-out results](results/result
 | Hybrid (BM25 + LSA, rank fusion) | 0.85 | 0.88 |
 | BM25 + plural stripping | 0.93 | 0.88 |
 
-The extractive baseline contains the expected evidence in 15/40 development answers and 5/8 held-out answers. It abstains on 3/5 development questions but 0/2 held-out questions. These are regex proxy scores, not semantic answer accuracy. The held-out CSV includes reference answers and supporting quotes for manual review. LLM answer and faithfulness numbers are not included yet: run `--llm` to produce them.
+The extractive baseline contains the expected evidence in 16/40 development answers and 7/8 held-out answers. It abstains on 5/5 development and 2/2 held-out unanswerable questions. It also abstains on 6/40 development and 1/8 held-out answerable questions. These are regex proxy scores, not semantic answer accuracy. The remaining held-out miss has supporting evidence in the corpus but outside the top five retrieved chunks. LLM answer and faithfulness numbers are not included yet: run `--llm` to produce them.
 
 ## Layout
 

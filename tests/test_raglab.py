@@ -40,6 +40,27 @@ class RetrievalTests(unittest.TestCase):
         answer = R.answer_extractive(question, ret.search(question), ret)
         self.assertEqual(answer, "@runtime_checkable")
 
+    def test_answer_preserves_short_aphorism(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "What does the Zen of Python say about readability?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret), "Readability counts.")
+
+    def test_answer_selects_local_version_separator(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "What character separates a local version label from the public version identifier?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        self.assertIn("separated from the public version identifier by a plus", answer)
+
+    def test_answer_abstains_when_topic_is_missing(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        for question in (
+            "How many generations does Python's cyclic garbage collector use by default?",
+            "Which release removed the global interpreter lock by default?",
+            "Which Python release first included the tomllib module?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(R.answer_extractive(question, ret.search(question), ret), R.ABSTAIN)
+
 
 class EvaluationDataTests(unittest.TestCase):
     def test_heldout_references_have_evidence_in_gold_document(self):

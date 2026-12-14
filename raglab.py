@@ -137,9 +137,26 @@ def sentences(text):
     return [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", text) if len(s.split()) > 3]
 
 
+def answer_terms(text):
+    """Fold simple inflections when comparing a question with a passage."""
+    out = set()
+    for term in tokens(text):
+        if len(term) > 5 and term.endswith(("ates", "sses", "ches", "shes", "xes", "zes")):
+            term = term[:-2]
+        elif len(term) > 5 and term.endswith("ed"):
+            term = term[:-2]
+        elif len(term) > 4 and term.endswith("s") and not term.endswith("ss"):
+            term = term[:-1]
+        out.add(term)
+    return out
+
+
 def answer_extractive(question, hits, retriever):
     """Baseline with no LLM: select a short passage near the top of the retrieval list."""
     q = set(tokens(question))
+    q_terms = answer_terms(question)
+    weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
+               for t in q_terms}
     # PEP section headings sometimes name the exact symbol while the prose
     # beneath them discusses caveats instead of repeating the name.
     if re.search(r"\b(?:what|which) decorator\b", question.lower()):
@@ -149,18 +166,48 @@ def answer_extractive(question, hits, retriever):
                 return match.group()
     cands = []
     for rank, hit in enumerate(hits):
-        parts = sentences(hit["text"])
+        # Short aphorisms and list items can contain the entire answer.
+        parts = [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])
+                 if len(s.split()) >= 2]
         for i in range(len(parts)):
             passage = " ".join(parts[i:i + 2])
             if len(passage.split()) > 100:
                 continue
             terms = tokens(passage)
-            overlap = sum(retriever.idf.get(t, 0) for t in q & set(terms))
+            shared = q_terms & answer_terms(passage)
+            overlap = sum(weights[t] for t in shared)
             score = overlap / math.sqrt(len(terms) + 5) / (1 + 0.5 * rank)
-            cands.append((score, passage))
-    best = max(cands, default=(0, ""))[1]
-    shared = len(q & set(tokens(best)))
-    return best if shared >= 2 else ABSTAIN
+            heading_terms = answer_terms(hit["index_text"].split(". ")[0])
+            if any(weights[t] >= 5 and t not in heading_terms for t in shared):
+                score *= 1.35
+            cands.append((score, passage, hit, shared, overlap))
+    if not cands:
+        return ABSTAIN
+    _, best, source, shared, overlap = max(cands, key=lambda c: c[0])
+    short_answer = (len(best.split()) <= 8 and len(shared) == 1
+                    and max((weights[t] for t in shared), default=0) >= 4
+                    and bool(q_terms & answer_terms(source["index_text"].split(". ")[0])))
+    if len(shared) < 2 and not short_answer:
+        return ABSTAIN
+    # An unseen subject term is a strong sign that retrieval found only
+    # passages sharing generic words with the question.
+    if any(retriever.idf.get(t, 0) == 0 and len(t) >= 4 for t in q) and overlap < 10:
+        return ABSTAIN
+    title_section = source["index_text"].split(". ")[0] + " " + source["section"]
+    asks_for_type_syntax = re.search(r"\b(?:type|annotation|annotated|optional)\b", question.lower())
+    contains_type_syntax = re.search(r"``[A-Z][A-Za-z0-9_]*``|\b\w+\s*\|\s*\w+", best)
+    if (overlap < 8 and len(shared) <= 3 and not (q_terms & answer_terms(title_section))
+            and not (asks_for_type_syntax and contains_type_syntax)):
+        return ABSTAIN
+    # For questions that name a setting, the selected passage must discuss
+    # that setting; a nearby but unrelated use of "value" is insufficient.
+    setting = re.search(r"\bin (?:a|an|the) ([^,?]+)", question.lower())
+    if setting and len(setting.group(1).split()) <= 3 and setting.group(1) not in source["index_text"].lower():
+        return ABSTAIN
+    if short_answer:
+        return max((s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", best)),
+                   key=lambda s: sum(weights[t] for t in q_terms & answer_terms(s)))
+    return best
 
 
 def answer_llm(question, hits):
