@@ -1,0 +1,165 @@
+"""Small RAG over Python PEPs: chunking, retrieval, generation, faithfulness checks."""
+import math, os, pathlib, re, time
+from collections import Counter
+
+import numpy as np
+import requests
+from sklearn.decomposition import TruncatedSVD
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import normalize
+
+DATA = pathlib.Path(__file__).parent / "data"
+ABSTAIN = "NOT IN DOCUMENTS"
+STOP = set("a an and are as at be by can do does for from has have how i if in is it its of on or "
+           "should so that the their them this to use used was what when where which who why will with you your".split())
+
+
+def tokens(text):
+    return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOP]
+
+
+def stemmed(text):
+    """Crude plural stripping: 'restrictions' -> 'restriction'."""
+    return [t[:-1] if len(t) > 3 and t.endswith("s") and not t.endswith("ss") else t for t in tokens(text)]
+
+
+# ---------- chunking ----------
+def sections(text):
+    """Split reStructuredText into (heading, body) pairs."""
+    lines = text.splitlines()
+    rule = re.compile(r"^([=\-~^'\"`*+#])\1{2,}\s*$")
+    head, body, i = "Preamble", [], 0
+    while i < len(lines):
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if lines[i].strip() and not rule.match(lines[i]) and rule.match(nxt):
+            yield head, "\n".join(body)
+            head, body, i = lines[i].strip(), [], i + 2
+            continue
+        if not rule.match(lines[i]):
+            body.append(lines[i])
+        i += 1
+    yield head, "\n".join(body)
+
+
+def load_chunks(size=200, overlap=40, prefix=True):
+    chunks = []
+    for path in sorted(DATA.glob("pep-*.rst")):
+        raw = path.read_text(encoding="utf-8")
+        title = re.search(r"^Title:\s*(.+)$", raw, re.M).group(1)
+        for head, body in sections(raw):
+            words = body.split()
+            for start in range(0, max(len(words) - overlap, 1), size - overlap):
+                text = " ".join(words[start:start + size])
+                if len(text.split()) < 8:
+                    continue
+                tag = f"PEP {int(path.stem[4:])}: {title} > {head}. " if prefix else ""
+                chunks.append({"doc": path.stem, "section": head, "text": text, "index_text": tag + text})
+    return chunks
+
+
+# ---------- retrieval ----------
+class Retriever:
+    def __init__(self, chunks, method="hybrid", tokenizer=tokens):
+        self.chunks, self.method, self.tokenize = chunks, method, tokenizer
+        texts = [c["index_text"] for c in chunks]
+        self.tf = [Counter(self.tokenize(t)) for t in texts]
+        self.lengths = np.array([sum(c.values()) for c in self.tf], dtype=float)
+        df = Counter(t for c in self.tf for t in c)
+        n = len(texts)
+        self.idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
+        self.vec = TfidfVectorizer(tokenizer=self.tokenize, token_pattern=None, sublinear_tf=True)
+        self.mat = self.vec.fit_transform(texts)
+        self.svd = TruncatedSVD(n_components=min(256, n - 1), random_state=0)
+        self.lsa = normalize(self.svd.fit_transform(self.mat))
+
+    def bm25(self, q, k1=1.5, b=0.75):
+        norm = k1 * (1 - b + b * self.lengths / self.lengths.mean())
+        out = np.zeros(len(self.chunks))
+        for t in set(self.tokenize(q)):
+            f = np.array([c.get(t, 0) for c in self.tf], dtype=float)
+            out += self.idf.get(t, 0) * f * (k1 + 1) / (f + norm)
+        return out
+
+    def tfidf(self, q):
+        return (self.mat @ self.vec.transform([q]).T).toarray().ravel()
+
+    def lsa_scores(self, q):
+        return self.lsa @ normalize(self.svd.transform(self.vec.transform([q])))[0]
+
+    def search(self, q, k=5):
+        single = {"bm25": self.bm25, "tfidf": self.tfidf, "lsa": self.lsa_scores}
+        if self.method in single:
+            scores = single[self.method](q)
+        else:  # reciprocal rank fusion of BM25 and LSA
+            scores = np.zeros(len(self.chunks))
+            for fn in (self.bm25, self.lsa_scores):
+                ranks = np.argsort(np.argsort(-fn(q), kind="stable"))
+                scores += 1.0 / (60 + ranks)
+        return [self.chunks[i] for i in np.argsort(-scores, kind="stable")[:k]]
+
+
+# ---------- generation ----------
+def llm_available():
+    return bool(os.getenv("LLM_BASE_URL") and os.getenv("LLM_MODEL"))
+
+
+def llm(system, user):
+    """Any OpenAI-compatible /chat/completions endpoint (Ollama, Gemini, vLLM, ...)."""
+    for attempt in range(5):
+        r = requests.post(
+            os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions",
+            headers={"Authorization": f"Bearer {os.getenv('LLM_API_KEY', 'none')}"},
+            json={"model": os.environ["LLM_MODEL"], "temperature": 0,
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+            timeout=120)
+        if r.status_code != 429:
+            break
+        time.sleep(2 ** attempt * 5)  # free tiers rate-limit
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"].strip()
+
+
+def sentences(text):
+    return [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", text) if len(s.split()) > 3]
+
+
+def answer_extractive(question, hits, retriever):
+    """Baseline with no LLM: return the retrieved sentence with most IDF-weighted overlap."""
+    q = set(tokens(question))
+    cands = [s for h in hits for s in sentences(h["text"])]
+    score = lambda s: sum(retriever.idf.get(t, 0) for t in q & set(tokens(s))) / math.sqrt(len(tokens(s)) + 5)
+    best = max(cands, key=score, default="")
+    shared = len(q & set(tokens(best)))
+    return best if shared >= 2 else ABSTAIN
+
+
+def answer_llm(question, hits):
+    context = "\n\n".join(f"[{i+1}] {h['index_text']}" for i, h in enumerate(hits))
+    return llm("Answer in at most two sentences using only the context. "
+               f"If the context does not contain the answer, reply exactly: {ABSTAIN}",
+               f"Context:\n{context}\n\nQuestion: {question}")
+
+
+# ---------- faithfulness ----------
+def supported_lexical(claim, context, threshold=0.7):
+    """Supported if one 2-sentence window covers most claim words and every number."""
+    c = set(tokens(claim))
+    sents = sentences(context) or [context]
+    for i in range(len(sents)):
+        window = set(tokens(" ".join(sents[i:i + 2])))
+        nums_ok = all(t in window for t in c if t.isdigit())
+        if c and nums_ok and len(c & window) / len(c) >= threshold:
+            return True
+    return False
+
+
+def supported_llm(claim, context):
+    verdict = llm("You check faithfulness. Reply with one word, SUPPORTED or UNSUPPORTED. "
+                  "SUPPORTED only if the context states or directly implies the whole claim. "
+                  "Ignore your own knowledge.", f"Context:\n{context}\n\nClaim: {claim}")
+    return verdict.upper().lstrip(" *").startswith("SUPPORTED")
+
+
+def faithfulness(answer, context, judge):
+    claims = sentences(answer) or [answer]
+    return sum(judge(c, context) for c in claims) / len(claims)

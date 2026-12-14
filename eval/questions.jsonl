@@ -1,0 +1,45 @@
+{"id": "q01", "doc": "pep-0008", "question": "What is the longest a line of code should be in the standard style?", "evidence": "limit all lines to a maximum of 79"}
+{"id": "q02", "doc": "pep-0008", "question": "In what order should groups of imports appear at the top of a module?", "evidence": "standard library imports"}
+{"id": "q03", "doc": "pep-0020", "question": "Which saying in Python's guiding aphorisms contrasts explicit with implicit?", "evidence": "explicit is better than implicit"}
+{"id": "q04", "doc": "pep-0257", "question": "What kind of quotes should surround a docstring?", "evidence": "triple double quotes"}
+{"id": "q05", "doc": "pep-0318", "question": "Which character was chosen to introduce a decorator, and what other languages' usage influenced it?", "evidence": "java"}
+{"id": "q06", "doc": "pep-0343", "question": "Which two special methods must an object provide to work with the with statement?", "evidence": "__enter__\\(\\)``.{0,40}__exit__|__enter__.{0,80}__exit__"}
+{"id": "q07", "doc": "pep-0380", "question": "What new expression lets a generator hand off part of its work to another generator?", "evidence": "yield from <expr>"}
+{"id": "q08", "doc": "pep-0405", "question": "What is the name of the file that marks a directory as a virtual environment?", "evidence": "pyvenv\\.cfg"}
+{"id": "q09", "doc": "pep-0440", "question": "Which operator expresses a compatible release in a version specifier?", "evidence": "~="}
+{"id": "q10", "doc": "pep-0484", "question": "How can you tell a type checker to ignore errors on a particular line?", "evidence": "# type: ignore"}
+{"id": "q11", "doc": "pep-0492", "question": "Is it legal to use yield inside a coroutine declared with async def?", "evidence": "syntaxerror`` to have ``yield``|to have ``yield`` or ``yield from`` expressions in an ``async``"}
+{"id": "q12", "doc": "pep-0498", "question": "Can the expression part of an f-string contain a backslash?", "evidence": "backslashes may not (appear )?(inside|occur)"}
+{"id": "q13", "doc": "pep-0517", "question": "Which hook must a build backend implement to produce a wheel?", "evidence": "def build_wheel"}
+{"id": "q14", "doc": "pep-0518", "question": "What is the name of the file where a project declares its build requirements?", "evidence": "pyproject\\.toml"}
+{"id": "q15", "doc": "pep-0518", "question": "Which table in the project configuration file lists what is needed to run the build?", "evidence": "\\[build-system\\]"}
+{"id": "q16", "doc": "pep-0526", "question": "Where are the annotations of module or class variables stored at runtime?", "evidence": "__annotations__"}
+{"id": "q17", "doc": "pep-0544", "question": "What decorator makes a protocol class usable with isinstance checks?", "evidence": "runtime_checkable"}
+{"id": "q18", "doc": "pep-0557", "question": "What happens if I give a dataclass field a list as its default value?", "evidence": "mutable default"}
+{"id": "q19", "doc": "pep-0557", "question": "Which method can you define to run extra initialisation after the generated constructor?", "evidence": "__post_init__"}
+{"id": "q20", "doc": "pep-0572", "question": "What is the nickname of the := operator?", "evidence": "walrus"}
+{"id": "q21", "doc": "pep-0585", "question": "Since this change, do I still need to import List from typing to annotate a list of strings?", "evidence": "list\\[str\\]"}
+{"id": "q22", "doc": "pep-0586", "question": "How do I say that a parameter only accepts a few specific values such as particular strings?", "evidence": "literal\\["}
+{"id": "q23", "doc": "pep-0589", "question": "How do I declare that a dictionary's keys need not all be present?", "evidence": "total=false"}
+{"id": "q24", "doc": "pep-0591", "question": "How can I stop a class from being subclassed, as far as the type checker is concerned?", "evidence": "@final"}
+{"id": "q25", "doc": "pep-0593", "question": "How can I attach extra metadata to a type hint without changing its type?", "evidence": "annotated\\["}
+{"id": "q26", "doc": "pep-0604", "question": "What is the shorter way to write Optional of int?", "evidence": "int \\| none"}
+{"id": "q27", "doc": "pep-0612", "question": "What construct lets a decorator preserve the parameter types of the function it wraps?", "evidence": "paramspec"}
+{"id": "q28", "doc": "pep-0614", "question": "What restriction on decorator syntax was lifted?", "evidence": "any valid expression"}
+{"id": "q29", "doc": "pep-0621", "question": "Under which table is a project's core metadata such as name and version written?", "evidence": "\\[project\\]"}
+{"id": "q30", "doc": "pep-0634", "question": "What does the underscore do when used as a pattern in a match statement?", "evidence": "wildcard pattern"}
+{"id": "q31", "doc": "pep-0634", "question": "What is an 'if' condition attached to a case clause called?", "evidence": "guard"}
+{"id": "q32", "doc": "pep-0646", "question": "What new kind of type variable can stand for an arbitrary number of types?", "evidence": "typevartuple"}
+{"id": "q33", "doc": "pep-0654", "question": "What new syntax handles several exceptions that were raised together?", "evidence": "except\\*"}
+{"id": "q34", "doc": "pep-0654", "question": "What is the built-in type that bundles multiple unrelated exceptions?", "evidence": "exceptiongroup"}
+{"id": "q35", "doc": "pep-0655", "question": "How can a single key in a typed dictionary be marked as optional to include?", "evidence": "notrequired\\["}
+{"id": "q36", "doc": "pep-0257", "question": "Where should the summary line of a multi-line docstring go and what follows it?", "evidence": "followed by a blank line"}
+{"id": "q37", "doc": "pep-0008", "question": "What naming convention should class names use?", "evidence": "capwords"}
+{"id": "q38", "doc": "pep-0484", "question": "What should a function that never returns be annotated with?", "evidence": "noreturn"}
+{"id": "q39", "doc": "pep-0440", "question": "How is a pre-release such as a release candidate spelled in a version number?", "evidence": "rcn|\\{a\\|b\\|rc\\}"}
+{"id": "q40", "doc": "pep-0572", "question": "Can the walrus operator be used unparenthesized as a statement on its own line?", "evidence": "unparenthesized assignment expressions are prohibited"}
+{"id": "u01", "doc": null, "question": "How do I configure the garbage collector's generation thresholds?", "evidence": null}
+{"id": "u02", "doc": null, "question": "What is the default port of the built-in HTTP server?", "evidence": null}
+{"id": "u03", "doc": null, "question": "Which release removed the global interpreter lock by default?", "evidence": null}
+{"id": "u04", "doc": null, "question": "How do I pin a dependency in a Poetry lock file?", "evidence": null}
+{"id": "u05", "doc": null, "question": "What is the maximum recursion depth allowed by default?", "evidence": null}

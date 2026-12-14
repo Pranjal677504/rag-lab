@@ -1,0 +1,101 @@
+"""Run retrieval, answer and judge evaluations. Writes results/."""
+import argparse, csv, json, pathlib, random, re
+from collections import defaultdict
+
+import raglab as R
+from eval.judge_cases import CASES
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--llm", action="store_true", help="also generate and judge with the configured LLM")
+args = ap.parse_args()
+if args.llm and not R.llm_available():
+    raise SystemExit("Set LLM_BASE_URL and LLM_MODEL first (see README).")
+
+qs = [json.loads(line) for line in open("eval/questions.jsonl")]
+answerable = [q for q in qs if q["doc"]]
+norm = lambda s: " ".join(s.split()).lower()
+is_hit = lambda q, c: c["doc"] == q["doc"] and bool(re.search(q["evidence"], norm(c["text"])))
+out = pathlib.Path("results"); out.mkdir(exist_ok=True)
+
+
+def ci(values, n=2000):
+    rng = random.Random(0)
+    means = sorted(sum(rng.choices(values, k=len(values))) / len(values) for _ in range(n))
+    return f"{means[int(.025*n)]:.2f}-{means[int(.975*n)]:.2f}"
+
+
+def table(header, rows):
+    return "\n".join(["| " + " | ".join(header) + " |", "|" + "---|" * len(header)] +
+                     ["| " + " | ".join(map(str, r)) + " |" for r in rows])
+
+
+# 1. retrieval ablation
+configs = [("bm25", 200, True), ("tfidf", 200, True), ("lsa", 200, True), ("hybrid", 200, True),
+           ("bm25", 200, False), ("bm25", 100, True), ("bm25", 400, True),
+           ("bm25+stem", 200, True), ("hybrid+stem", 200, True)]
+rows = []
+for method, size, prefix in configs:
+    base, _, stem = method.partition("+")
+    ret = R.Retriever(R.load_chunks(size, size // 5, prefix), base, R.stemmed if stem else R.tokens)
+    ranks, docranks = [], []
+    for q in answerable:
+        hits = ret.search(q["question"], 10)
+        ranks.append(next((i + 1 for i, c in enumerate(hits) if is_hit(q, c)), 0))
+        docranks.append(next((i + 1 for i, c in enumerate(hits) if c["doc"] == q["doc"]), 0))
+    at = lambda rs, k: [int(0 < r <= k) for r in rs]
+    mean = lambda v: f"{sum(v)/len(v):.2f}"
+    rows.append([method, size, "yes" if prefix else "no", mean(at(docranks, 5)), mean(at(ranks, 1)),
+                 mean(at(ranks, 3)), mean(at(ranks, 5)), ci(at(ranks, 5)),
+                 mean([1 / r if r else 0 for r in ranks])])
+retrieval = table(["retriever", "chunk words", "title prefix", "doc hit@5", "hit@1", "hit@3", "hit@5",
+                   "95% CI hit@5", "MRR@10"], rows)
+
+# 2. end-to-end answers (default config)
+ret = R.Retriever(R.load_chunks())
+modes = ["extractive"] + (["llm"] if args.llm else [])
+summary, detail = [], []
+for mode in modes:
+    stats = defaultdict(list)
+    for q in qs:
+        hits = ret.search(q["question"])
+        context = "\n".join(h["index_text"] for h in hits)
+        ans = R.answer_llm(q["question"], hits) if mode == "llm" else R.answer_extractive(q["question"], hits, ret)
+        abstained = R.ABSTAIN in ans
+        hit = any(is_hit(q, c) for c in hits) if q["doc"] else None
+        correct = bool(re.search(q["evidence"], norm(ans))) if q["doc"] else None
+        faith = None
+        if not abstained and mode == "llm":
+            faith = R.faithfulness(ans, context, R.supported_llm)
+            stats["faith"].append(faith)
+        if q["doc"]:
+            stats["correct"].append(int(correct)); stats["false_abstain"].append(int(abstained))
+        else:
+            stats["abstain"].append(int(abstained))
+        detail.append([mode, q["id"], q["question"], q["doc"], hit, correct, abstained, faith, ans])
+    m = lambda k: f"{sum(stats[k])/len(stats[k]):.2f}" if stats[k] else "n/a"
+    summary.append([mode, m("correct"), m("faith"), m("false_abstain"), m("abstain")])
+answers = table(["generator", "evidence in answer", "faithfulness (LLM judge)", "false abstain",
+                 "abstain on unanswerable"], summary)
+
+# 3. judge the judge
+judges = {"lexical": R.supported_lexical}
+if args.llm:
+    judges["llm"] = R.supported_llm
+cats = list(dict.fromkeys(c[0] for c in CASES))
+jrows = []
+for name, judge in judges.items():
+    res = defaultdict(list)
+    for cat, ctx, claim, gold in CASES:
+        ok = int(judge(claim, ctx) == gold); res[cat].append(ok); res["all"].append(ok)
+    jrows.append([name] + [f"{sum(res[c])}/{len(res[c])}" for c in cats + ["all"]])
+judging = table(["judge"] + cats + ["total"], jrows)
+
+suffix = "_llm" if args.llm else ""
+report = (f"# Results\n\n## Retrieval ({len(answerable)} answerable questions)\n\n{retrieval}\n\n"
+          f"## Answers (hybrid, top 5)\n\n{answers}\n\n## Faithfulness judge accuracy\n\n{judging}\n")
+(out / f"results{suffix}.md").write_text(report)
+with open(out / f"per_question{suffix}.csv", "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow("mode id question gold_doc retrieval_hit evidence_in_answer abstained faithfulness answer".split())
+    w.writerows(detail)
+print(report)
