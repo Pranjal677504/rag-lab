@@ -1,0 +1,70 @@
+import json
+import pathlib
+import unittest
+from unittest.mock import patch
+
+import raglab as R
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class RetrievalTests(unittest.TestCase):
+    def test_python_operators_survive_tokenization(self):
+        self.assertTrue({":=", "~=", "except*", "|"} <= set(R.tokens(":= ~= except* int | None")))
+
+    def test_bm25_does_not_build_dense_indexes(self):
+        chunks = [
+            {"doc": "pep-a", "section": "A", "text": "The := operator is called walrus.",
+             "index_text": "The := operator is called walrus."},
+            {"doc": "pep-b", "section": "B", "text": "The operator has other uses.",
+             "index_text": "The operator has other uses."},
+        ]
+        ret = R.Retriever(chunks, "bm25")
+        self.assertIsNone(ret.vec)
+        self.assertEqual(ret.search(":=", 1)[0]["doc"], "pep-a")
+
+    def test_invalid_method_fails_explicitly(self):
+        with self.assertRaises(ValueError):
+            R.Retriever([{"index_text": "sample text"}], "bm26")
+
+    def test_answer_keeps_the_following_evidence_sentence(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "In what order should groups of imports appear at the top of a module?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        self.assertIn("Standard library imports", answer)
+
+    def test_answer_uses_decorator_named_in_section_heading(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "What decorator makes a protocol class usable with isinstance?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        self.assertEqual(answer, "@runtime_checkable")
+
+
+class EvaluationDataTests(unittest.TestCase):
+    def test_heldout_references_have_evidence_in_gold_document(self):
+        records = [json.loads(line) for line in (ROOT / "eval/heldout.jsonl").read_text().splitlines()]
+        self.assertEqual(len(records), len({q["id"] for q in records}))
+        for q in records:
+            self.assertTrue(q["reference_answer"])
+            if q["doc"]:
+                doc = (ROOT / "data" / f"{q['doc']}.rst").read_text().lower()
+                self.assertRegex(" ".join(doc.split()), q["evidence"])
+                self.assertIn(" ".join(q["support_quote"].lower().split()), " ".join(doc.split()))
+            else:
+                self.assertEqual(q["reference_answer"], R.ABSTAIN)
+
+
+class JudgeTests(unittest.TestCase):
+    def test_llm_judge_requires_exact_verdict(self):
+        with patch.object(R, "llm", return_value="SUPPORTED"):
+            self.assertTrue(R.supported_llm("claim", "context"))
+        with patch.object(R, "llm", return_value="UNSUPPORTED"):
+            self.assertFalse(R.supported_llm("claim", "context"))
+        with patch.object(R, "llm", return_value="SUPPORTED because it appears likely"):
+            with self.assertRaises(ValueError):
+                R.supported_llm("claim", "context")
+
+
+if __name__ == "__main__":
+    unittest.main()

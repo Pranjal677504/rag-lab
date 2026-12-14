@@ -1,5 +1,7 @@
 # What failed and why
 
+This documents the original baseline. The current offline code uses syntax-aware tokens, BM25 as its default retriever, and a two-sentence extractive passage selector. See `results/results.md` and `results/results_heldout.md` for current scores.
+
 **Setup.** 30 PEPs, 1,149 chunks, 40 answerable and 5 unanswerable questions. No neural embeddings or LLM were used for the numbers below.
 
 ## 1. Retrieval: word-form mismatch (hybrid hit@5 = 33/40)
@@ -31,6 +33,6 @@ Extractive answers are copied from the context, so an overlap judge would rate t
 One author wrote the questions and judge cases with the documents in view. The evidence regexes are sometimes loose ("java") or strict. n = 40 is small.
 
 ## Next
-1. Run `--llm` and compare the LLM judge with the lexical one on the 18 traps.
-2. Add a dense retriever and a cross-encoder reranker.
-3. Write a held-out question set before changing the tokenizer again.
+1. Manually grade the reference answers and supporting quotes in the held-out per-question CSV; the regex metric is only a proxy.
+2. Run `--llm` and compare its answer quality and faithfulness judge with the offline baseline and 18 judge traps.
+3. Expand the held-out set, especially unanswerable questions, before tuning abstention thresholds or adding a reranker.

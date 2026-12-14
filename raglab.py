@@ -3,7 +3,6 @@ import math, os, pathlib, re, time
 from collections import Counter
 
 import numpy as np
-import requests
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
@@ -15,7 +14,12 @@ STOP = set("a an and are as at be by can do does for from has have how i if in i
 
 
 def tokens(text):
-    return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOP]
+    text = text.lower()
+    words = [t for t in re.findall(r"[a-z0-9]+", text) if t not in STOP]
+    # Keep operators that carry the answer in syntax questions. Word tokens
+    # remain unchanged so existing BM25 results are still comparable.
+    syntax = re.findall(r":=|~=|except\*|(?<!\|)\|(?!\|)", text)
+    return words + syntax
 
 
 def stemmed(text):
@@ -59,7 +63,11 @@ def load_chunks(size=200, overlap=40, prefix=True):
 
 # ---------- retrieval ----------
 class Retriever:
-    def __init__(self, chunks, method="hybrid", tokenizer=tokens):
+    def __init__(self, chunks, method="bm25", tokenizer=tokens):
+        if method not in {"bm25", "tfidf", "lsa", "hybrid"}:
+            raise ValueError(f"Unknown retrieval method: {method}")
+        if not chunks:
+            raise ValueError("Cannot build a retriever without chunks")
         self.chunks, self.method, self.tokenize = chunks, method, tokenizer
         texts = [c["index_text"] for c in chunks]
         self.tf = [Counter(self.tokenize(t)) for t in texts]
@@ -67,10 +75,15 @@ class Retriever:
         df = Counter(t for c in self.tf for t in c)
         n = len(texts)
         self.idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
-        self.vec = TfidfVectorizer(tokenizer=self.tokenize, token_pattern=None, sublinear_tf=True)
-        self.mat = self.vec.fit_transform(texts)
-        self.svd = TruncatedSVD(n_components=min(256, n - 1), random_state=0)
-        self.lsa = normalize(self.svd.fit_transform(self.mat))
+        self.vec = self.mat = self.svd = self.lsa = None
+        if method in {"tfidf", "lsa", "hybrid"}:
+            self.vec = TfidfVectorizer(tokenizer=self.tokenize, token_pattern=None, sublinear_tf=True)
+            self.mat = self.vec.fit_transform(texts)
+        if method in {"lsa", "hybrid"}:
+            if min(self.mat.shape) < 2:
+                raise ValueError("LSA needs at least two chunks and two distinct terms")
+            self.svd = TruncatedSVD(n_components=min(256, min(self.mat.shape) - 1), random_state=0)
+            self.lsa = normalize(self.svd.fit_transform(self.mat))
 
     def bm25(self, q, k1=1.5, b=0.75):
         norm = k1 * (1 - b + b * self.lengths / self.lengths.mean())
@@ -105,6 +118,7 @@ def llm_available():
 
 def llm(system, user):
     """Any OpenAI-compatible /chat/completions endpoint (Ollama, Gemini, vLLM, ...)."""
+    import requests
     for attempt in range(5):
         r = requests.post(
             os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions",
@@ -124,11 +138,27 @@ def sentences(text):
 
 
 def answer_extractive(question, hits, retriever):
-    """Baseline with no LLM: return the retrieved sentence with most IDF-weighted overlap."""
+    """Baseline with no LLM: select a short passage near the top of the retrieval list."""
     q = set(tokens(question))
-    cands = [s for h in hits for s in sentences(h["text"])]
-    score = lambda s: sum(retriever.idf.get(t, 0) for t in q & set(tokens(s))) / math.sqrt(len(tokens(s)) + 5)
-    best = max(cands, key=score, default="")
+    # PEP section headings sometimes name the exact symbol while the prose
+    # beneath them discusses caveats instead of repeating the name.
+    if re.search(r"\b(?:what|which) decorator\b", question.lower()):
+        for hit in hits:
+            match = re.search(r"@[a-zA-Z_]\w*", hit["section"])
+            if match and len(q & set(tokens(hit["section"]))) >= 2:
+                return match.group()
+    cands = []
+    for rank, hit in enumerate(hits):
+        parts = sentences(hit["text"])
+        for i in range(len(parts)):
+            passage = " ".join(parts[i:i + 2])
+            if len(passage.split()) > 100:
+                continue
+            terms = tokens(passage)
+            overlap = sum(retriever.idf.get(t, 0) for t in q & set(terms))
+            score = overlap / math.sqrt(len(terms) + 5) / (1 + 0.5 * rank)
+            cands.append((score, passage))
+    best = max(cands, default=(0, ""))[1]
     shared = len(q & set(tokens(best)))
     return best if shared >= 2 else ABSTAIN
 
@@ -136,6 +166,7 @@ def answer_extractive(question, hits, retriever):
 def answer_llm(question, hits):
     context = "\n\n".join(f"[{i+1}] {h['index_text']}" for i, h in enumerate(hits))
     return llm("Answer in at most two sentences using only the context. "
+               "Cite the supporting passage number in square brackets after each answer sentence. "
                f"If the context does not contain the answer, reply exactly: {ABSTAIN}",
                f"Context:\n{context}\n\nQuestion: {question}")
 
@@ -157,7 +188,10 @@ def supported_llm(claim, context):
     verdict = llm("You check faithfulness. Reply with one word, SUPPORTED or UNSUPPORTED. "
                   "SUPPORTED only if the context states or directly implies the whole claim. "
                   "Ignore your own knowledge.", f"Context:\n{context}\n\nClaim: {claim}")
-    return verdict.upper().lstrip(" *").startswith("SUPPORTED")
+    verdict = verdict.strip().upper()
+    if verdict not in {"SUPPORTED", "UNSUPPORTED"}:
+        raise ValueError(f"Unexpected faithfulness verdict: {verdict!r}")
+    return verdict == "SUPPORTED"
 
 
 def faithfulness(answer, context, judge):
