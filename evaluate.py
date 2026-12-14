@@ -1,5 +1,5 @@
 """Run retrieval, answer and judge evaluations. Writes results/."""
-import argparse, csv, json, pathlib, random, re
+import argparse, csv, hashlib, json, os, pathlib, random, re
 from collections import defaultdict
 
 import raglab as R
@@ -7,15 +7,23 @@ from eval.judge_cases import CASES
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--llm", action="store_true", help="also generate and judge with the configured LLM")
+ap.add_argument("--dataset", choices=("dev", "heldout"), default="dev",
+                help="question set to evaluate (default: dev)")
 args = ap.parse_args()
 if args.llm and not R.llm_available():
     raise SystemExit("Set LLM_BASE_URL and LLM_MODEL first (see README).")
 
-qs = [json.loads(line) for line in open("eval/questions.jsonl")]
+root = pathlib.Path(__file__).resolve().parent
+question_file = root / "eval" / ("heldout.jsonl" if args.dataset == "heldout" else "questions.jsonl")
+qs = [json.loads(line) for line in question_file.read_text().splitlines() if line.strip()]
+for q in qs:
+    if q["doc"] and not re.search(q["evidence"], " ".join(
+            (root / "data" / f"{q['doc']}.rst").read_text().lower().split())):
+        raise ValueError(f"Gold evidence is missing from {q['doc']}: {q['id']}")
 answerable = [q for q in qs if q["doc"]]
 norm = lambda s: " ".join(s.split()).lower()
 is_hit = lambda q, c: c["doc"] == q["doc"] and bool(re.search(q["evidence"], norm(c["text"])))
-out = pathlib.Path("results"); out.mkdir(exist_ok=True)
+out = root / "results"; out.mkdir(exist_ok=True)
 
 
 def ci(values, n=2000):
@@ -58,9 +66,9 @@ for mode in modes:
     stats = defaultdict(list)
     for q in qs:
         hits = ret.search(q["question"])
-        context = "\n".join(h["index_text"] for h in hits)
+        context = "\n".join(f"[{i}] {h['index_text']}" for i, h in enumerate(hits, 1))
         ans = R.answer_llm(q["question"], hits) if mode == "llm" else R.answer_extractive(q["question"], hits, ret)
-        abstained = R.ABSTAIN in ans
+        abstained = ans.strip() == R.ABSTAIN
         hit = any(is_hit(q, c) for c in hits) if q["doc"] else None
         correct = bool(re.search(q["evidence"], norm(ans))) if q["doc"] else None
         faith = None
@@ -71,7 +79,8 @@ for mode in modes:
             stats["correct"].append(int(correct)); stats["false_abstain"].append(int(abstained))
         else:
             stats["abstain"].append(int(abstained))
-        detail.append([mode, q["id"], q["question"], q["doc"], hit, correct, abstained, faith, ans])
+        detail.append([mode, q["id"], q["question"], q["doc"], q.get("reference_answer", ""),
+                       q.get("support_quote", ""), q.get("evidence", ""), hit, correct, abstained, faith, ans])
     m = lambda k: f"{sum(stats[k])/len(stats[k]):.2f}" if stats[k] else "n/a"
     summary.append([mode, m("correct"), m("faith"), m("false_abstain"), m("abstain")])
 answers = table(["generator", "evidence in answer", "faithfulness (LLM judge)", "false abstain",
@@ -90,12 +99,19 @@ for name, judge in judges.items():
     jrows.append([name] + [f"{sum(res[c])}/{len(res[c])}" for c in cats + ["all"]])
 judging = table(["judge"] + cats + ["total"], jrows)
 
-suffix = "_llm" if args.llm else ""
-report = (f"# Results\n\n## Retrieval ({len(answerable)} answerable questions)\n\n{retrieval}\n\n"
-          f"## Answers (hybrid, top 5)\n\n{answers}\n\n## Faithfulness judge accuracy\n\n{judging}\n")
+suffix = ("_heldout" if args.dataset == "heldout" else "") + ("_llm" if args.llm else "")
+corpus_hash = hashlib.sha256()
+for path in sorted((root / "data").glob("pep-*.rst")):
+    corpus_hash.update(path.name.encode() + b"\0" + path.read_bytes())
+metadata = (f"Dataset: `{args.dataset}` (`{question_file.name}`, SHA-256 `{hashlib.sha256(question_file.read_bytes()).hexdigest()[:12]}`); "
+            f"corpus SHA-256 `{corpus_hash.hexdigest()[:12]}`; "
+            f"LLM: `{os.environ.get('LLM_MODEL', 'none') if args.llm else 'none'}`.\n\n"
+            "Evidence in answer is a regex proxy, not a semantic correctness score.\n\n")
+report = (f"# Results\n\n{metadata}## Retrieval ({len(answerable)} answerable questions)\n\n{retrieval}\n\n"
+          f"## Answers ({ret.method}, top 5)\n\n{answers}\n\n## Faithfulness judge accuracy\n\n{judging}\n")
 (out / f"results{suffix}.md").write_text(report)
 with open(out / f"per_question{suffix}.csv", "w", newline="") as f:
-    w = csv.writer(f)
-    w.writerow("mode id question gold_doc retrieval_hit evidence_in_answer abstained faithfulness answer".split())
+    w = csv.writer(f, lineterminator="\n")
+    w.writerow("mode id question gold_doc reference_answer support_quote evidence_regex retrieval_hit evidence_in_answer abstained faithfulness answer".split())
     w.writerows(detail)
 print(report)
