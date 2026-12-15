@@ -164,6 +164,16 @@ def answer_extractive(question, hits, retriever):
             match = re.search(r"@[a-zA-Z_]\w*", hit["section"])
             if match and len(q & set(tokens(hit["section"]))) >= 2:
                 return match.group()
+    # Section text is flattened into one line during chunking. Keep a numbered
+    # sequence intact when the question asks for its order: the sentence window
+    # below otherwise stops after the first item and the next item's number.
+    if "order" in q:
+        numbered_list = re.compile(
+            r"[^.]{0,160}\bfollowing order:\s*(?:\d+\.\s*[^.]+\.\s*){2,}", re.I)
+        for hit in hits:
+            match = numbered_list.search(hit["text"])
+            if match and len(q_terms & answer_terms(match.group())) >= 2:
+                return match.group().strip()
     cands = []
     for rank, hit in enumerate(hits):
         # Short aphorisms and list items can contain the entire answer.

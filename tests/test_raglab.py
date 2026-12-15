@@ -28,11 +28,17 @@ class RetrievalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             R.Retriever([{"index_text": "sample text"}], "bm26")
 
-    def test_answer_keeps_the_following_evidence_sentence(self):
+    def test_answer_preserves_full_numbered_import_order(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "In what order should groups of imports appear at the top of a module?"
         answer = R.answer_extractive(question, ret.search(question), ret)
-        self.assertIn("Standard library imports", answer)
+        self.assertEqual(
+            answer,
+            "Imports should be grouped in the following order: "
+            "1. Standard library imports. "
+            "2. Related third party imports. "
+            "3. Local application/library specific imports.",
+        )
 
     def test_answer_uses_decorator_named_in_section_heading(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
