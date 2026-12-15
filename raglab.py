@@ -155,6 +155,13 @@ def answer_extractive(question, hits, retriever):
     """Baseline with no LLM: select a short passage near the top of the retrieval list."""
     q = set(tokens(question))
     q_terms = answer_terms(question)
+    # In comparison questions, framing words can be rarer than the two
+    # concepts being compared. Require both named concepts in the answer span.
+    comparison = re.search(
+        r"\b(?:contrasts?|compares?|distinguishes?)\s+([\w-]+)\s+(?:with|and|from)\s+([\w-]+)",
+        question.lower())
+    comparison_terms = answer_terms(" ".join(comparison.groups())) if comparison else set()
+    relation_word = comparison.group().split()[0] if comparison else None
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
     # PEP section headings sometimes name the exact symbol while the prose
@@ -180,17 +187,18 @@ def answer_extractive(question, hits, retriever):
         parts = [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])
                  if len(s.split()) >= 2]
         for i in range(len(parts)):
-            passage = " ".join(parts[i:i + 2])
-            if len(passage.split()) > 100:
-                continue
-            terms = tokens(passage)
-            shared = q_terms & answer_terms(passage)
-            overlap = sum(weights[t] for t in shared)
-            score = overlap / math.sqrt(len(terms) + 5) / (1 + 0.5 * rank)
-            heading_terms = answer_terms(hit["index_text"].split(". ")[0])
-            if any(weights[t] >= 5 and t not in heading_terms for t in shared):
-                score *= 1.35
-            cands.append((score, passage, hit, shared, overlap))
+            passages = [parts[i], " ".join(parts[i:i + 2])] if comparison_terms else [" ".join(parts[i:i + 2])]
+            for passage in passages:
+                if len(passage.split()) > 100 or not comparison_terms <= answer_terms(passage):
+                    continue
+                terms = tokens(passage)
+                shared = q_terms & answer_terms(passage)
+                overlap = sum(weights[t] for t in shared)
+                score = overlap / math.sqrt(len(terms) + 5) / (1 + 0.5 * rank)
+                heading_terms = answer_terms(hit["index_text"].split(". ")[0])
+                if any(weights[t] >= 5 and t not in heading_terms for t in shared):
+                    score *= 1.35
+                cands.append((score, passage, hit, shared, overlap))
     if not cands:
         return ABSTAIN
     _, best, source, shared, overlap = max(cands, key=lambda c: c[0])
@@ -201,7 +209,8 @@ def answer_extractive(question, hits, retriever):
         return ABSTAIN
     # An unseen subject term is a strong sign that retrieval found only
     # passages sharing generic words with the question.
-    if any(retriever.idf.get(t, 0) == 0 and len(t) >= 4 for t in q) and overlap < 10:
+    if (any(t != relation_word and retriever.idf.get(t, 0) == 0 and len(t) >= 4 for t in q)
+            and overlap < 10):
         return ABSTAIN
     title_section = source["index_text"].split(". ")[0] + " " + source["section"]
     asks_for_type_syntax = re.search(r"\b(?:type|annotation|annotated|optional)\b", question.lower())

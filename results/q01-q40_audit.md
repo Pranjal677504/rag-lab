@@ -1,13 +1,18 @@
 # q01–q40 answer audit
 
-The same 40 development questions in `eval/questions.jsonl` were rerun with the default BM25 retriever, top five chunks, and extractive selector (`python evaluate.py`). These are semantic answer labels, distinct from the evidence-regex proxy in `results.md`.
+This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The committed q02 rerun changes only q02 from Partial to Complete; the later q03 rerun changes q03 from Wrong to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
 
 | Audit | Complete | Partial | Wrong | Abstained |
 |---|---:|---:|---:|---:|
 | Original supplied baseline | 15 | 5 | 14 | 6 |
 | After import-order fix | 16 | 4 | 14 | 6 |
+| After q03 selection fix | 17 | 4 | 13 | 6 |
 
-The only changed answer is q02. Its top-ranked PEP 8 `Imports` chunk contains the entire ordered list: standard library, related third party, then local application/library specific imports. The previous two-sentence candidate window returned `Imports should be grouped in the following order: 1. Standard library imports. 2.` The selector now returns the whole numbered sequence, and a regression test asserts all three items and their order.
+The original grades are: Complete q04, q06, q09, q10, q12, q15, q16, q17, q24, q26, q32, q34, q35, q37, q38; Partial q02, q13, q22, q23, q36; Wrong q03, q07, q08, q11, q14, q18, q21, q25, q27, q29, q30, q31, q33, q40; Abstained q01, q05, q19, q20, q28, q39.
+
+q02's top-ranked PEP 8 `Imports` chunk contains the entire ordered list: standard library, related third party, then local application/library specific imports. The previous two-sentence candidate window returned `Imports should be grouped in the following order: 1. Standard library imports. 2.` The selector now returns the whole numbered sequence, and a regression test asserts all three items and their order.
+
+q03's PEP 20 abstract ranks first because it shares rare framing words such as “guiding” and “aphorisms.” The answer-bearing PEP 20 chunk ranks second and contains `Explicit is better than implicit.` The previous selector chose the abstract. The selection fix returns the exact aphorism, and a regression test asserts that answer.
 
 ## Remaining failures
 
@@ -16,19 +21,17 @@ The only changed answer is q02. Its top-ranked PEP 8 `Imports` chunk contains th
 | ID | Label | Evidence hit | Observed failure |
 |---|---|---|---|
 | q01 | Abstained | Yes | Misses the 79-character line limit. |
-| q03 | Wrong | Yes | Selects the introduction to the aphorisms instead of “Explicit is better than implicit.” |
 | q05 | Abstained | Yes | Misses the `@` decorator marker and Java influence. |
-| q07 | Partial | Yes | Describes delegation but omits `yield from <expr>`. |
+| q07 | Wrong | Yes | Describes delegation but omits the requested `yield from <expr>` expression. |
 | q08 | Wrong | Yes | Gives virtual-environment placeholder names instead of `pyvenv.cfg`. |
-| q09 | Partial | Yes | Discusses compatible-release rules and shows `~=1` only in a prohibition; the `~=` operator is not stated directly. |
 | q11 | Wrong | Yes | Discusses `await` grammar instead of the prohibition on `yield` in `async def`. |
-| q13 | Wrong | Yes | Discusses `build_wheel` metadata behavior but does not identify the required wheel-building hook. |
+| q13 | Partial | Yes | Mentions `build_wheel` while discussing metadata behavior, without directly identifying it as the required hook. |
 | q14 | Wrong | No | Returns build-environment requirements instead of `pyproject.toml`. |
-| q15 | Partial | Yes | Names `[build-system]` but describes when it may be absent, not its role in listing build requirements. |
 | q18 | Wrong | Yes | Gives an unrelated initial-value sentence instead of the mutable-default restriction. |
 | q19 | Abstained | Yes | Misses `__post_init__`. |
 | q20 | Abstained | No | Misses the “walrus” nickname. |
 | q21 | Wrong | No | Returns an unrelated discussion of `typing` and `builtins` instead of `list[str]`. |
+| q22 | Partial | Yes | Explains `Literal` using one value but does not show the requested form for several specific values. |
 | q23 | Partial | No | Explains required versus optional TypedDict keys but omits `total=False`. |
 | q25 | Wrong | No | Selects an unrelated metadata passage instead of `Annotated[...]`. |
 | q27 | Wrong | Yes | Selects an unrelated `@coroutine` example instead of `ParamSpec`. |
@@ -37,9 +40,10 @@ The only changed answer is q02. Its top-ranked PEP 8 `Imports` chunk contains th
 | q30 | Wrong | Yes | Describes name bindings instead of `_` as a wildcard pattern. |
 | q31 | Wrong | Yes | Returns an unrelated exception traceback passage instead of “guard.” |
 | q33 | Wrong | Yes | Returns an objections sentence instead of `except*`. |
+| q36 | Partial | Yes | Gives the summary and blank-line structure but does not explicitly locate the summary on the first line. |
 | q39 | Abstained | Yes | Misses the `rcN` release-candidate form. |
 | q40 | Wrong | Yes | Returns pattern-binding prose instead of the rule prohibiting an unparenthesized standalone assignment expression. |
 
-Among the 18 remaining partial or wrong answers, 14 had relevant evidence in the top five. The main unresolved issue is selection: a question-word overlap score often prefers topical or unrelated prose over the answer-bearing span. The four partial or wrong answers without an evidence hit (q14, q21, q23, q25), plus two abstentions without a hit (q20, q28), need retrieval or question wording work. The other abstentions (q01, q05, q19, q39) have evidence available but the selector rejects it.
+Among the 17 remaining partial or wrong answers, 13 had relevant evidence in the top five. The main unresolved issue is selection: a question-word overlap score often prefers topical or unrelated prose over the answer-bearing span. The four partial or wrong answers without an evidence hit (q14, q21, q23, q25), plus two abstentions without a hit (q20, q28), need retrieval or question wording work. The other abstentions (q01, q05, q19, q39) have evidence available but the selector rejects it.
 
-The regex proxy reports 16/40 evidence matches and 34/40 retrieval hits. Its matches do not establish completeness or correctness; for example, q09 mentions `~=` only in a prohibition and q15 names the right table without explaining its role.
+The committed q02 rerun's regex proxy reports 16/40 evidence matches; the q03 rerun reports 17/40. Both have 34/40 retrieval hits. Regex matches do not establish completeness or correctness; for example, the proxy accepts q13's incidental `build_wheel` mention as evidence although the user's grade is Partial.
