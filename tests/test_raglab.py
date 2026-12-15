@@ -40,6 +40,27 @@ class RetrievalTests(unittest.TestCase):
             "3. Local application/library specific imports.",
         )
 
+    def test_answer_selects_stated_numeric_bound(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "What is the longest a line of code should be in the standard style?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret),
+                         "Limit all lines to a maximum of 79 characters.")
+        code_question = "What is the maximum length of a code line?"
+        self.assertEqual(R.answer_extractive(code_question, ret.search(code_question), ret),
+                         "Limit all lines to a maximum of 79 characters.")
+        docstring_question = "What is the maximum length of a docstring line?"
+        self.assertEqual(
+            R.answer_extractive(docstring_question, ret.search(docstring_question), ret),
+            "For flowing long blocks of text with fewer structural restrictions "
+            "(docstrings or comments), the line length should be limited to 72 characters.",
+        )
+        comment_question = "What is the maximum length of a comment line?"
+        self.assertEqual(R.answer_extractive(comment_question, ret.search(comment_question), ret),
+                         "For flowing long blocks of text with fewer structural restrictions "
+                         "(docstrings or comments), the line length should be limited to 72 characters.")
+        missing_topic = "What is the maximum recursion depth allowed by default?"
+        self.assertEqual(R.answer_extractive(missing_topic, ret.search(missing_topic), ret), R.ABSTAIN)
+
     def test_answer_selects_saying_that_contrasts_both_named_terms(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "Which saying in Python's guiding aphorisms contrasts explicit with implicit?"

@@ -1,5 +1,5 @@
 mode,id,question,gold_doc,reference_answer,support_quote,evidence_regex,retrieval_hit,evidence_in_answer,abstained,faithfulness,answer
-extractive,q01,What is the longest a line of code should be in the standard style?,pep-0008,,,limit all lines to a maximum of 79,True,False,True,,NOT IN DOCUMENTS
+extractive,q01,What is the longest a line of code should be in the standard style?,pep-0008,,,limit all lines to a maximum of 79,True,True,False,,Limit all lines to a maximum of 79 characters.
 extractive,q02,In what order should groups of imports appear at the top of a module?,pep-0008,,,standard library imports,True,True,False,,Imports should be grouped in the following order: 1. Standard library imports. 2. Related third party imports. 3. Local application/library specific imports.
 extractive,q03,Which saying in Python's guiding aphorisms contrasts explicit with implicit?,pep-0020,,,explicit is better than implicit,True,True,False,,Explicit is better than implicit.
 extractive,q04,What kind of quotes should surround a docstring?,pep-0257,,,triple double quotes,True,True,False,,"For consistency, always use ``""""""triple double quotes""""""`` around docstrings. Use ``r""""""raw triple double quotes""""""`` if you use any backslashes in your docstrings."

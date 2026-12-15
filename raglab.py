@@ -181,6 +181,37 @@ def answer_extractive(question, hits, retriever):
             match = numbered_list.search(hit["text"])
             if match and len(q_terms & answer_terms(match.group())) >= 2:
                 return match.group().strip()
+    # A stated numeric bound is stronger evidence for a maximum/minimum
+    # question than generic question-word overlap. Score the whole topic in
+    # the sentence; the section heading supplies additional source context.
+    bound_kind = re.search(r"\b(longest|maximum|shortest|minimum)\b", question.lower())
+    if bound_kind:
+        maximum = bound_kind.group() in {"longest", "maximum"}
+        bound = re.compile(
+            r"\b(?:maximum(?:\s+of)?|limit(?:ed)?\s+to|at most|no more than)\s+\d+\b"
+            if maximum else r"\b(?:minimum(?:\s+of)?|at least|no fewer than)\s+\d+\b", re.I)
+        topic_terms = q_terms - {"longest", "maximum", "shortest", "minimum"}
+        bound_cands = []
+        for rank, hit in enumerate(hits):
+            heading_terms = answer_terms(hit["section"])
+            for position, sentence in enumerate(re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])):
+                match = bound.search(sentence)
+                sentence_terms = topic_terms & answer_terms(sentence)
+                heading_match = topic_terms & heading_terms
+                if match and sentence_terms and heading_match and len(sentence.split()) <= 80:
+                    direct_bound = match.group().lower().startswith("maximum" if maximum else "minimum")
+                    # Parentheses can narrow a general rule to a special case.
+                    # A question about another topic should not inherit that bound.
+                    scope = re.search(r"\(([^)]{1,100})\)", sentence)
+                    scope_terms = answer_terms(scope.group(1)) if scope else set()
+                    scope_penalty = (max((retriever.idf.get(t, 0) for t in tokens(scope.group(1))), default=0)
+                                     if scope_terms and not scope_terms & topic_terms else 0)
+                    score = (sum(weights[t] for t in sentence_terms) +
+                             0.25 * sum(weights[t] for t in heading_match) + direct_bound - scope_penalty
+                             ) / (1 + 0.25 * rank)
+                    bound_cands.append((score, -rank, -position, sentence.strip()))
+        if bound_cands:
+            return max(bound_cands)[-1]
     cands = []
     for rank, hit in enumerate(hits):
         # Short aphorisms and list items can contain the entire answer.
