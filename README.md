@@ -1,64 +1,82 @@
 # RAG Answer Quality Lab
 
-Retrieval-augmented Q&A over 30 Python Enhancement Proposals (PEPs), with a harness that measures retrieval hit-rate, answer quality, faithfulness, and the accuracy of the faithfulness judge itself.
+A small, offline-first retrieval-augmented question answering lab built from 30 Python Enhancement Proposals (PEPs). Ask a question, inspect the retrieved sources, and measure where retrieval, answer selection, or faithfulness checks fail. The default path needs no API key or language model.
 
-## Run
+## Quick start
+
+Run these commands from the repository root. GitHub Actions tests the project with Python 3.12.
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+
 python ask.py "What decorator makes a protocol class usable with isinstance?"
-python evaluate.py                     # development set; offline, no API key
-python evaluate.py --dataset heldout   # separate 8-answerable/2-unanswerable set
+```
+
+The example answers `@runtime_checkable` and lists five retrieved PEP sections beneath it. If the extractor cannot find enough support, it prints `NOT IN DOCUMENTS`. The source list shows where retrieval looked; it does not by itself verify the answer.
+
+## How it works
+
+1. `raglab.py` splits each PEP into sections and overlapping 200-word chunks. The PEP title and section heading are included in the search text.
+2. BM25 ranks the chunks and returns the top five. `evaluate.py` also compares TF-IDF, LSA, hybrid ranking, chunk sizes, and simple plural stripping.
+3. Without an LLM, the extractor selects a short passage or abstains. With an LLM, the prompt requests answers grounded in numbered passages and citations.
+4. The evaluation checks retrieval, answer evidence, abstention, and the faithfulness judge separately.
+
+## Run the offline evaluation
+
+```bash
+python evaluate.py                    # 40 answerable + 5 unanswerable development questions
+python evaluate.py --dataset heldout  # 8 answerable + 2 unanswerable regression questions
 python -m unittest discover -s tests -v
 ```
 
-### With an LLM (generation + LLM faithfulness judge)
+The commands write [development results](results/results.md), [regression results](results/results_heldout.md), and per-question CSV files in `results/`. Running evaluation rewrites those checked-in result files. The development questions live in `eval/questions.jsonl`; the smaller regression set is in `eval/heldout.jsonl`.
 
-Any OpenAI-compatible endpoint works.
+### Checked-in offline results
+
+These figures use the default BM25 retriever and extractive answer selector. “Evidence in answer” means the output matched a reference regex; it is **not** a human judgment of correctness.
+
+| Measure | Development | Regression set |
+|---|---:|---:|
+| Evidence retrieved in top five | 34/40 | 7/8 |
+| Expected evidence in answer | 16/40 | 7/8 |
+| Abstained on unanswerable questions | 5/5 | 2/2 |
+| Abstained on answerable questions | 6/40 | 1/8 |
+
+The regression questions were originally held out, but their failures were inspected while improving answer selection. They are **not** an untouched estimate of future performance. One answerable regression question abstains because its evidence falls outside the top five chunks. The lexical faithfulness judge gets 7/18 labeled cases right; its result should not be treated as proof that an answer is correct. See [WRITEUP.md](WRITEUP.md) for the failure analysis.
+
+### What the metrics mean
+
+- **Hit@k:** at least one of the top `k` chunks comes from the reference PEP and matches its evidence regex.
+- **Doc hit@5:** at least one of the top five chunks comes from the reference PEP, whether or not it contains the specific evidence.
+- **Evidence in answer:** the answer matches the reference regex. This proxy can miss valid paraphrases and accept irrelevant text with matching words.
+- **Abstention:** the answer is exactly `NOT IN DOCUMENTS`. Both missed answerable questions and correctly rejected unanswerable questions are reported.
+- **Faithfulness:** for LLM answers, the share of answer sentences the LLM judge considers supported by retrieved context. Faithfulness does not establish that the answer addresses the question.
+
+## Optional: use an LLM
+
+Point the project at an endpoint that implements OpenAI-compatible `/chat/completions`. The base URL should stop before that path. The example assumes a compatible server is running locally; replace the model name with one available on your server. Set `LLM_API_KEY` as well if your endpoint requires one.
 
 ```bash
-# Local, via Ollama
-ollama pull llama3.2:3b
-export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=llama3.2:3b
+export LLM_BASE_URL="http://localhost:11434/v1"
+export LLM_MODEL="your-installed-model"
+# export LLM_API_KEY="your-api-key"
 
-# Or Gemini
-export LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-export LLM_MODEL=<model id from AI Studio> LLM_API_KEY=<your key>
-
-python evaluate.py --llm    # writes results/results_llm.md
+python ask.py "What decorator makes a protocol class usable with isinstance?"
+python evaluate.py --llm
 ```
 
-## Results (offline run)
+When `LLM_BASE_URL` and `LLM_MODEL` are set, `ask.py` switches to LLM answers automatically. `evaluate.py --llm` runs both the extractive and LLM paths and writes `results/results_llm.md` plus a per-question CSV. Add `--dataset heldout` to run the regression set. LLM outputs and citations still need manual review; no LLM results are included in the checked-in reports.
 
-See [development results](results/results.md), [held-out results](results/results_heldout.md), and [WRITEUP.md](WRITEUP.md). The held-out set was written before the first answer-selection change, but its individual failures were inspected during this revision. It is now a regression set, not an untouched estimate of performance.
+## Repository map
 
-| retriever (200-word chunks) | dev hit@5 | held-out hit@5 |
-|---|---:|---:|
-| BM25 (default) | 0.85 | 0.88 |
-| Hybrid (BM25 + LSA, rank fusion) | 0.85 | 0.88 |
-| BM25 + plural stripping | 0.93 | 0.88 |
-
-The extractive baseline contains the expected evidence in 16/40 development answers and 7/8 held-out answers. It abstains on 5/5 development and 2/2 held-out unanswerable questions. It also abstains on 6/40 development and 1/8 held-out answerable questions. These are regex proxy scores, not semantic answer accuracy. The remaining held-out miss has supporting evidence in the corpus but outside the top five retrieved chunks. LLM answer and faithfulness numbers are not included yet: run `--llm` to produce them.
-
-## Layout
-
-| path | contents |
+| Path | Purpose |
 |---|---|
-| `data/` | 30 PEPs (public domain / CC0), from `python/peps` at commit `627d513` |
-| `raglab.py` | chunking, BM25 / TF-IDF / LSA / hybrid retrieval, generators, judges |
-| `evaluate.py` | development/held-out ablations, end-to-end run, judge test |
-| `eval/make_questions.py` | 40 answerable + 5 unanswerable questions, writes `questions.jsonl` |
-| `eval/heldout.jsonl` | 8 answerable + 2 unanswerable questions with reference answers |
-| `eval/judge_cases.py` | 18 labelled claim/context traps for the judge |
-| `tests/` | offline unit tests; also run in GitHub Actions |
-
-## Metrics
-
-- **hit@k**: a top-k chunk comes from the gold PEP and matches the gold evidence regex.
-- **doc hit@5**: a top-5 chunk comes from the gold PEP.
-- **evidence in answer**: the answer matches the evidence regex. It is a strict proxy and can miss correct paraphrases.
-- **faithfulness**: share of answer sentences the LLM judge finds supported by the retrieved context.
-- **abstention**: rate of `NOT IN DOCUMENTS` on unanswerable and answerable questions.
-
-The report records short SHA-256 hashes of the dataset and corpus, plus the LLM model ID when used. The `--llm` path asks for numbered passage citations; `ask.py` prints the corresponding source numbers. Citations and LLM judgments still need manual checking.
+| `data/` | 30 PEP documents from the [python/peps snapshot](https://github.com/python/peps/commit/627d51359373eac23c1d9af4fa1b486a4242b95d); see each PEP's copyright section for its public-domain or CC0 terms |
+| `raglab.py` | Chunking, retrieval, answer selection, LLM calls, and faithfulness judges |
+| `ask.py` | Command-line question answering and source listing |
+| `evaluate.py` | Retrieval comparisons, answer evaluation, and judge evaluation |
+| `eval/` | Question sets and 18 labeled faithfulness judge cases |
+| `results/` | Checked-in reports and per-question outputs |
+| `tests/` | Offline unit tests run locally and in GitHub Actions |
