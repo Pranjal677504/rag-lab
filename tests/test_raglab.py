@@ -92,6 +92,27 @@ class RetrievalTests(unittest.TestCase):
         question = "Which Atlas release first implemented P.args and P.kwargs from PEP 612?"
         self.assertEqual(R.answer_extractive(question, ret.search(question), ret), "Atlas 1.4")
 
+    def test_first_published_project_abstains_without_attributed_project(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "fu03")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertIn("MyObject", hits[0]["text"])
+        self.assertTrue(any("pypi.python.org" in hit["text"] for hit in hits))
+        self.assertEqual(R.answer_extractive(question, hits, ret), R.ABSTAIN)
+
+    def test_first_published_project_requires_explicit_claim(self):
+        passages = (
+            "Orion is a PackageHub project with an API annotated with TaggedValue.",
+            "Atlas was the first PackageHub project to publish an API annotated with TaggedValue.",
+        )
+        chunks = [{"doc": "release-notes", "section": "Projects", "text": passage,
+                   "index_text": passage} for passage in passages]
+        ret = R.Retriever(chunks, "bm25")
+        question = "Which PackageHub project first published an API annotated with TaggedValue?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret), "Atlas")
+
     def test_answer_explains_decorator_marker_and_influences(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "Which character was chosen to introduce a decorator, and what other languages' usage influenced it?"

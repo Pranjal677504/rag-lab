@@ -209,6 +209,24 @@ def answer_extractive(question, hits, retriever):
                         and feature_terms <= answer_terms(sentence)):
                     return f"{tool} {release.group(1)}"
         return ABSTAIN
+    # A named project is an answer only when the source attributes the first
+    # publication of the requested API and feature to it on that registry.
+    project_question = re.search(
+        r"^\s*which\s+([A-Za-z][\w-]*)\s+project\s+first\s+published\s+an?\s+API\s+annotated\s+with\s+(.+?)\??\s*$",
+        question, re.I)
+    if project_question:
+        registry, feature = project_question.groups()
+        feature_terms = answer_terms(feature)
+        for hit in hits:
+            for sentence in sentences(hit["text"]):
+                claim = re.search(
+                    rf"\b([A-Za-z][\w-]*)\s+(?:was|is)\s+the\s+first\s+"
+                    rf"(?:{re.escape(registry)}\s+project|project\s+on\s+{re.escape(registry)})"
+                    r"\s+to\s+publish\s+an?\s+API\s+annotated\s+with\b",
+                    sentence, re.I)
+                if claim and feature_terms <= answer_terms(sentence[claim.end():]):
+                    return claim.group(1)
+        return ABSTAIN
     # In comparison questions, framing words can be rarer than the two
     # concepts being compared. Require both named concepts in the answer span.
     comparison = re.search(
