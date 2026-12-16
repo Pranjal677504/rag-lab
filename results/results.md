@@ -22,7 +22,7 @@ Evidence in answer is a regex proxy, not a semantic correctness score.
 
 | generator | evidence in answer | faithfulness (LLM judge) | false abstain | abstain on unanswerable |
 |---|---|---|---|---|
-| extractive | 0.55 | n/a | 0.10 | 1.00 |
+| extractive | 0.57 | n/a | 0.07 | 1.00 |
 
 ## Faithfulness judge accuracy
 

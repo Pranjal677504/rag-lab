@@ -185,6 +185,44 @@ def answer_extractive(question, hits, retriever):
             match = numbered_list.search(hit["text"])
             if match and len(q_terms & answer_terms(match.group())) >= 2:
                 return match.group().strip()
+    # Flattened RST code blocks can contain a labelled series of examples.
+    # When the prose names the whole series, require an example for every
+    # named item before returning the forms and their labels.
+    if re.search(r"\b(?:spell(?:ed|ing)?|forms?|syntax|notation|written|write)\b",
+                 question.lower()):
+        list_cands = []
+        named_items = re.compile(r'"([A-Za-z][A-Za-z -]*(?:,\s*[A-Za-z][A-Za-z -]*)+)"')
+        example = re.compile(r"(?<!\S)([A-Za-z0-9_.!+*-]+)\s+#\s+")
+        for rank, hit in enumerate(hits):
+            for marker in re.finditer(r"::", hit["text"]):
+                intro = hit["text"][max(0, marker.start() - 300):marker.start()]
+                if len(q_terms & answer_terms(hit["section"] + " " + intro)) < 2:
+                    continue
+                block = hit["text"][marker.end():marker.end() + 500]
+                examples = list(example.finditer(block))
+                if not examples:
+                    continue
+                for named in named_items.finditer(intro):
+                    stages = [s.strip().lower() for s in named.group(1).split(",")]
+                    pairs = []
+                    for stage in stages:
+                        matches = [m.group(1) for i, m in enumerate(examples)
+                                   if re.match(rf"{re.escape(stage)}\b",
+                                               block[m.end():examples[i + 1].start()
+                                                     if i + 1 < len(examples) else len(block)].strip(), re.I)]
+                        if len(matches) != 1:
+                            break
+                        pairs.append((stage, matches[0]))
+                    if len(pairs) != len(stages):
+                        continue
+                    prefix = os.path.commonprefix([form for _, form in pairs])
+                    if "." not in prefix or any(form == prefix for _, form in pairs):
+                        prefix = ""
+                    answer = "; ".join(f"{stage}: {form[len(prefix):]}" for stage, form in pairs)
+                    score = sum(weights[t] for t in q_terms & answer_terms(intro)) / (1 + 0.5 * rank)
+                    list_cands.append((score, -rank, answer))
+        if list_cands:
+            return max(list_cands)[-1]
     # A stated numeric bound is stronger evidence for a maximum/minimum
     # question than generic question-word overlap. Score the whole topic in
     # the sentence; the section heading supplies additional source context.

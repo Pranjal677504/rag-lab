@@ -40,6 +40,20 @@ class RetrievalTests(unittest.TestCase):
             "3. Local application/library specific imports.",
         )
 
+    def test_answer_preserves_all_annotated_forms(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "How is a pre-release such as a release candidate spelled in a version number?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret),
+                         "alpha: aN; beta: bN; release candidate: rcN")
+        partial = dict(ret.search(question)[0])
+        partial["text"] = (
+            'Some projects use an "alpha, beta, release candidate" pre-release cycle. '
+            'These pre-releases are indicated in the version identifier:: '
+            'X.YaN # Alpha release X.YbN # Beta release'
+        )
+        partial["index_text"] = partial["text"]
+        self.assertEqual(R.answer_extractive(question, [partial], ret), R.ABSTAIN)
+
     def test_answer_selects_stated_numeric_bound(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What is the longest a line of code should be in the standard style?"
