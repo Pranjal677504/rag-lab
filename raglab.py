@@ -1,5 +1,5 @@
 """Small RAG over Python PEPs: chunking, retrieval, generation, faithfulness checks."""
-import math, os, pathlib, re, time
+import math, os, pathlib, re, time, unicodedata
 from collections import Counter
 
 import numpy as np
@@ -151,6 +151,44 @@ def answer_terms(text):
     return out
 
 
+def nearby_two_part_answer(question, hits, retriever):
+    """Find a shared symbol and influence in a nearby chunk of a topical PEP."""
+    clauses = re.split(r",?\s+and\s+(?:what|which|how|why)\b", question, maxsplit=1, flags=re.I)
+    if len(clauses) != 2 or "character" not in answer_terms(clauses[0]):
+        return None
+    topic_terms = answer_terms(clauses[0])
+    positions = {id(chunk): i for i, chunk in enumerate(retriever.chunks)}
+    candidates = []
+    for rank, hit in enumerate(hits):
+        position = positions.get(id(hit))
+        if position is None:
+            continue
+        title = hit["index_text"].split(" > ")[0]
+        topic = topic_terms & answer_terms(title)
+        if not topic:
+            continue
+        for seed in sentences(hit["text"]):
+            symbols = {c for c in seed if unicodedata.category(c) in {"Po", "Sm", "Sk"}
+                       and c not in ".,:;?"}
+            names = set(re.findall(r"\b[A-Z][a-z][A-Za-z0-9]*\b", seed))
+            names.discard(seed.split()[0])
+            if not symbols or not names:
+                continue
+            for nearby in range(max(0, position - 2), min(len(retriever.chunks), position + 3)):
+                chunk = retriever.chunks[nearby]
+                if nearby == position or chunk["doc"] != hit["doc"]:
+                    continue
+                for passage in sentences(chunk["text"]):
+                    passage_names = set(re.findall(r"\b[A-Z][a-z][A-Za-z0-9]*\b", passage))
+                    passage_names.discard(passage.split()[0])
+                    if (topic & answer_terms(passage) and any(symbol in passage for symbol in symbols)
+                            and names & passage_names and passage_names - names and re.search(
+                                r"\b(?:used?|using|influenc\w*|borrow\w*|similar|marker)\b",
+                                passage, re.I)):
+                        candidates.append((len(passage_names - names), -rank, -abs(nearby - position), passage))
+    return max(candidates)[-1] if candidates else None
+
+
 def answer_extractive(question, hits, retriever):
     """Baseline with no LLM: select a short passage near the top of the retrieval list."""
     q = set(tokens(question))
@@ -185,6 +223,9 @@ def answer_extractive(question, hits, retriever):
             match = numbered_list.search(hit["text"])
             if match and len(q_terms & answer_terms(match.group())) >= 2:
                 return match.group().strip()
+    neighbor_answer = nearby_two_part_answer(question, hits, retriever)
+    if neighbor_answer:
+        return neighbor_answer
     # Flattened RST code blocks can contain a labelled series of examples.
     # When the prose names the whole series, require an example for every
     # named item before returning the forms and their labels.

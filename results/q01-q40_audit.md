@@ -1,6 +1,6 @@
 # q01–q40 answer audit
 
-This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The q02 rerun changes only q02 from Partial to Complete; the q03 rerun changes only q03 from Wrong to Complete; the q01 rerun changes only q01 from Abstained to Complete; the q07 rerun changes only q07 from Wrong to Complete. The filename rerun changes q08 and q14 from Wrong to Complete; the method rerun changes q19 from Abstained to Complete; the hook rerun changes q13 from Partial to Complete; the list rerun changes q39 from Abstained to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
+This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The q02 rerun changes only q02 from Partial to Complete; the q03 rerun changes only q03 from Wrong to Complete; the q01 rerun changes only q01 from Abstained to Complete; the q07 rerun changes only q07 from Wrong to Complete. The filename rerun changes q08 and q14 from Wrong to Complete; the method rerun changes q19 from Abstained to Complete; the hook rerun changes q13 from Partial to Complete; the list rerun changes q39 from Abstained to Complete; the nearby-evidence rerun changes q05 from Abstained to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
 
 | Audit | Complete | Partial | Wrong | Abstained |
 |---|---:|---:|---:|---:|
@@ -13,6 +13,7 @@ This audit tracks the 40 development questions in `eval/questions.jsonl`, using 
 | After method selection fix | 22 | 4 | 10 | 4 |
 | After hook selection fix | 23 | 3 | 10 | 4 |
 | After list extraction fix | 24 | 3 | 10 | 3 |
+| After nearby evidence fix | 25 | 3 | 10 | 2 |
 
 The original grades are: Complete q04, q06, q09, q10, q12, q15, q16, q17, q24, q26, q32, q34, q35, q37, q38; Partial q02, q13, q22, q23, q36; Wrong q03, q07, q08, q11, q14, q18, q21, q25, q27, q29, q30, q31, q33, q40; Abstained q01, q05, q19, q20, q28, q39.
 
@@ -34,13 +35,14 @@ q13's rank-one PEP 517 `build_wheel` chunk starts with `def build_wheel(...)` an
 
 q39's rank-one PEP 440 `Pre-releases` chunk contains a labelled code list for alpha, beta, and release candidate. The old selector scored the list introduction 2.127 and the window containing all examples 1.816, chose the introduction, then abstained because the question's phrase `in a version number` was absent from that passage. The list extractor now requires an annotated example for every stage named in the surrounding prose and returns `alpha: aN; beta: bN; release candidate: rcN`. A regression case confirms that a list missing the release-candidate example does not produce a partial answer.
 
+q05's top five include a topical PEP 318 history chunk at rank three, but its `Why @?` section with the complete explanation ranked 161st by BM25. The previous selector preferred an unrelated PEP 440 `!` sentence, then abstained because `influenced` was unseen and its overlap was below 10. The selector now checks at most two adjacent chunks in the same PEP for a two-part character question. It requires the same symbol, topical term, and named influence plus a new detail in one supporting sentence. The answer identifies `@`, Javadoc comments, and Java 1.5 annotations; the regression test requires all four details.
+
 ## Remaining failures
 
 `Evidence hit` means one of the top five chunks from the gold PEP matches the question's evidence regex. It does not mean the selected answer uses that chunk.
 
 | ID | Label | Evidence hit | Observed failure |
 |---|---|---|---|
-| q05 | Abstained | Yes | Misses the `@` decorator marker and Java influence. |
 | q11 | Wrong | Yes | Discusses `await` grammar instead of the prohibition on `yield` in `async def`. |
 | q18 | Wrong | Yes | Gives an unrelated initial-value sentence instead of the mutable-default restriction. |
 | q20 | Abstained | No | Misses the “walrus” nickname. |
@@ -57,6 +59,6 @@ q39's rank-one PEP 440 `Pre-releases` chunk contains a labelled code list for al
 | q36 | Partial | Yes | Gives the summary and blank-line structure but does not explicitly locate the summary on the first line. |
 | q40 | Wrong | Yes | Returns pattern-binding prose instead of the rule prohibiting an unparenthesized standalone assignment expression. |
 
-Among the 13 remaining partial or wrong answers, 10 had relevant evidence in the top five. The main unresolved issue is selection: a question-word overlap score often prefers topical or unrelated prose over the answer-bearing span. The three partial or wrong answers without an evidence hit (q21, q23, q25), plus two abstentions without a hit (q20, q28), need retrieval or question wording work. The other abstention (q05) has evidence available but the selector rejects it.
+Among the 13 remaining partial or wrong answers, 10 had relevant evidence in the top five. The main unresolved issue is selection: a question-word overlap score often prefers topical or unrelated prose over the answer-bearing span. The three partial or wrong answers without an evidence hit (q21, q23, q25), plus the two remaining abstentions (q20, q28), need retrieval or question wording work.
 
-The q02, q03, q01, q07, filename, method, hook, and list reruns' regex proxies report 16/40, 17/40, 18/40, 19/40, 21/40, 22/40, 22/40, and 23/40 evidence matches respectively. All have 34/40 gold-document retrieval hits. Regex matches do not establish completeness or correctness: the proxy rejected both q13's formerly partial answer and its current correct hook name because its pattern requires the `def` prefix.
+The q02, q03, q01, q07, filename, method, hook, list, and nearby-evidence reruns' regex proxies report 16/40, 17/40, 18/40, 19/40, 21/40, 22/40, 22/40, 23/40, and 24/40 evidence matches respectively. All have 34/40 gold-document retrieval hits. Regex matches do not establish completeness or correctness: the proxy rejected both q13's formerly partial answer and its current correct hook name because its pattern requires the `def` prefix.

@@ -40,6 +40,14 @@ class RetrievalTests(unittest.TestCase):
             "3. Local application/library specific imports.",
         )
 
+    def test_answer_explains_decorator_marker_and_influences(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "Which character was chosen to introduce a decorator, and what other languages' usage influenced it?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        for detail in ("@", "Javadoc", "Java 1.5", "annotations"):
+            with self.subTest(detail=detail):
+                self.assertIn(detail, answer)
+
     def test_answer_preserves_all_annotated_forms(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "How is a pre-release such as a release candidate spelled in a version number?"
