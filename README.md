@@ -35,14 +35,17 @@ The commands write [development results](results/results.md), [regression result
 
 ### Checked-in offline results
 
-These figures use the default BM25 retriever and extractive answer selector. “Evidence in answer” means the output matched a reference regex; it is **not** a human judgment of correctness.
+The current figures use the default BM25 retriever and extractive answer selector. “Evidence in answer” means the output matched a reference regex; a regex match is **not** the same as a correct answer.
 
 | Measure | Development | Regression set |
 |---|---:|---:|
 | Evidence retrieved in top five | 34/40 | 7/8 |
-| Expected evidence in answer | 16/40 | 7/8 |
+| Original baseline: regex evidence in answer | 16/40 | — |
+| Current: regex evidence in answer | 25/40 | 7/8 |
 | Abstained on unanswerable questions | 5/5 | 2/2 |
-| Abstained on answerable questions | 6/40 | 1/8 |
+| Abstained on answerable questions | 2/40 | 1/8 |
+
+Separately, the [source-based manual audit](results/q01-q40_audit.md) grades **27/40** development answers Complete. This grade evaluates the answer to the question, while the regex score only checks whether expected text appears.
 
 The regression questions were originally held out, but their failures were inspected while improving answer selection. They are **not** an untouched estimate of future performance. One answerable regression question abstains because its evidence falls outside the top five chunks. The lexical faithfulness judge gets 7/18 labeled cases right; its result should not be treated as proof that an answer is correct. See [WRITEUP.md](WRITEUP.md) for the failure analysis.
 
