@@ -77,6 +77,16 @@ class RetrievalTests(unittest.TestCase):
         self.assertIn("iterator is run to exhaustion", answer)
         self.assertIn("delegating generator", answer)
 
+    def test_answer_selects_file_by_its_role(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        virtual_env = "What is the name of the file that marks a directory as a virtual environment?"
+        self.assertEqual(R.answer_extractive(virtual_env, ret.search(virtual_env), ret), "pyvenv.cfg")
+        standard_library = "What is the name of the marker file used to find the standard library?"
+        self.assertEqual(R.answer_extractive(standard_library, ret.search(standard_library), ret), "os.py")
+        build_requirements = "What is the name of the file where a project declares its build requirements?"
+        self.assertEqual(R.answer_extractive(build_requirements, ret.search(build_requirements), ret),
+                         "pyproject.toml")
+
     def test_answer_uses_decorator_named_in_section_heading(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What decorator makes a protocol class usable with isinstance?"

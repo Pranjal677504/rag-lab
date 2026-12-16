@@ -216,6 +216,34 @@ def answer_extractive(question, hits, retriever):
                     bound_cands.append((score, -rank, -position, sentence.strip()))
         if bound_cands:
             return max(bound_cands)[-1]
+    # For a question asking which file has a particular role, score actual
+    # filenames against the sentence that names them. Repeated topic words in
+    # an unrelated passage (or a dotted attribute) are not a file answer.
+    file_question = re.search(
+        r"^\s*(?:what|which)\s+(?:(?:is|was)\s+the\s+name\s+of\s+(?:the|a)\s+)?"
+        r"(?:[\w-]+\s+){0,4}file(?:name)?\b", question.lower())
+    if file_question:
+        focus = [t for t in stemmed(question) if t not in {"name", "file", "filename"}]
+        role_terms = set(focus[-2:])
+        filenames = re.compile(r"``([A-Za-z_][\w-]*\.[A-Za-z][\w-]*)``")
+        file_cands = []
+        for rank, hit in enumerate(hits):
+            parts = [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])
+                     if len(s.split()) >= 2]
+            for sentence in parts:
+                shared = set(focus) & answer_terms(sentence)
+                if len(shared) < 2 or not shared & role_terms:
+                    continue
+                for match in filenames.finditer(sentence):
+                    nearby = sentence[max(0, match.start() - 35):match.end() + 35]
+                    if not re.search(r"\bfile(?:name)?\b", nearby, re.I):
+                        continue
+                    score = (sum(retriever.idf.get(t, 0) * (2.5 if t in role_terms else 1)
+                                 for t in shared) / math.sqrt(len(tokens(sentence)) + 5)
+                             / (1 + 0.25 * rank))
+                    file_cands.append((score, -rank, match.group(1)))
+        if file_cands:
+            return max(file_cands)[-1]
     cands = []
     for rank, hit in enumerate(hits):
         # Short aphorisms and list items can contain the entire answer.
