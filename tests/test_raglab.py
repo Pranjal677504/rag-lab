@@ -70,6 +70,28 @@ class RetrievalTests(unittest.TestCase):
         question = "Which Atlas release first supported local plugin loading?"
         self.assertEqual(R.answer_extractive(question, ret.search(question), ret), "Atlas 2.4")
 
+    def test_first_implemented_release_abstains_without_attributed_version(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "fu04")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertTrue(any("P.args" in hit["text"] and "P.kwargs" in hit["text"] for hit in hits))
+        self.assertEqual(R.answer_extractive(question, hits, ret), R.ABSTAIN)
+
+    def test_first_implemented_release_uses_same_verb_tool_and_feature(self):
+        chunks = []
+        for passage in (
+            "Atlas 1.2 first supported P.args and P.kwargs from PEP 612.",
+            "Orion 9.0 first implemented P.args and P.kwargs from PEP 612.",
+            "Atlas 1.4 first implemented P.args and P.kwargs from PEP 612.",
+        ):
+            chunks.append({"doc": "release-notes", "section": "Releases", "text": passage,
+                           "index_text": passage})
+        ret = R.Retriever(chunks, "bm25")
+        question = "Which Atlas release first implemented P.args and P.kwargs from PEP 612?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret), "Atlas 1.4")
+
     def test_answer_explains_decorator_marker_and_influences(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "Which character was chosen to introduce a decorator, and what other languages' usage influenced it?"

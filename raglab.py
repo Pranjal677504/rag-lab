@@ -193,19 +193,19 @@ def answer_extractive(question, hits, retriever):
     """Baseline with no LLM: select a short passage near the top of the retrieval list."""
     q = set(tokens(question))
     q_terms = answer_terms(question)
-    # A first-support release needs an explicit attribution, not just a
+    # A first-action release needs an explicit attribution, not just a
     # passage that mentions the tool, feature, and some unrelated version.
     release_question = re.search(
-        r"^\s*which\s+([A-Za-z][\w-]*)\s+release\s+first\s+supported\s+(.+?)\??\s*$",
+        r"^\s*which\s+([A-Za-z][\w-]*)\s+release\s+first\s+(supported|implemented)\s+(.+?)\??\s*$",
         question, re.I)
     if release_question:
-        tool, feature = release_question.groups()
+        tool, action, feature = release_question.groups()
         feature_terms = answer_terms(feature)
         for hit in hits:
             for sentence in sentences(hit["text"]):
                 release = re.search(rf"\b{re.escape(tool)}\s+(?:release\s+|version\s+)?v?(\d+(?:\.\d+)+)\b",
                                     sentence, re.I)
-                if (release and re.search(r"\bfirst\s+supported\b", sentence, re.I)
+                if (release and re.search(rf"\bfirst\s+{re.escape(action)}\b", sentence, re.I)
                         and feature_terms <= answer_terms(sentence)):
                     return f"{tool} {release.group(1)}"
         return ABSTAIN
