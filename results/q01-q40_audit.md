@@ -1,6 +1,6 @@
 # q01–q40 answer audit
 
-This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The q02 rerun changes only q02 from Partial to Complete; the q03 rerun changes only q03 from Wrong to Complete; the q01 rerun changes only q01 from Abstained to Complete; the q07 rerun changes only q07 from Wrong to Complete. The filename rerun changes q08 and q14 from Wrong to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
+This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The q02 rerun changes only q02 from Partial to Complete; the q03 rerun changes only q03 from Wrong to Complete; the q01 rerun changes only q01 from Abstained to Complete; the q07 rerun changes only q07 from Wrong to Complete. The filename rerun changes q08 and q14 from Wrong to Complete; the method rerun changes q19 from Abstained to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
 
 | Audit | Complete | Partial | Wrong | Abstained |
 |---|---:|---:|---:|---:|
@@ -10,6 +10,7 @@ This audit tracks the 40 development questions in `eval/questions.jsonl`, using 
 | After q01 bound fix | 18 | 4 | 13 | 5 |
 | After q07 syntax selection fix | 19 | 4 | 12 | 5 |
 | After filename selection fix | 21 | 4 | 10 | 5 |
+| After method selection fix | 22 | 4 | 10 | 4 |
 
 The original grades are: Complete q04, q06, q09, q10, q12, q15, q16, q17, q24, q26, q32, q34, q35, q37, q38; Partial q02, q13, q22, q23, q36; Wrong q03, q07, q08, q11, q14, q18, q21, q25, q27, q29, q30, q31, q33, q40; Abstained q01, q05, q19, q20, q28, q39.
 
@@ -25,6 +26,8 @@ q08's rank-one PEP 405 `API` chunk lists environment placeholders and scored 1.9
 
 The same filename rule changes q14 to `pyproject.toml`, supported by a retrieved PEP 517 `Build environment` passage stating that bootstrap requirements are specified in that file. The gold PEP 518 passage was still absent from the top five, so q14 retains `No` for the gold-document evidence hit metric despite its correct answer.
 
+q19's rank-one PEP 257 docstring passage mentions the `__init__` constructor and scored 1.440 under the previous selector. PEP 557 `Specification` chunks at ranks two through four discuss generated methods without naming `__post_init__`. Its `post-init parameters` chunk at rank five names `__post_init__` as the last function called in the generated `__init__`, but its best answer-bearing window scored about 0.46. The selector chose the docstring passage, then rejected it for weak topic overlap and abstained. The method selector now compares method-name parts with the requested role and uses local passage context to break ties. It returns `__post_init__()` for q19; a regression check asks separately for the generated constructor and requires `__init__()`.
+
 ## Remaining failures
 
 `Evidence hit` means one of the top five chunks from the gold PEP matches the question's evidence regex. It does not mean the selected answer uses that chunk.
@@ -35,7 +38,6 @@ The same filename rule changes q14 to `pyproject.toml`, supported by a retrieved
 | q11 | Wrong | Yes | Discusses `await` grammar instead of the prohibition on `yield` in `async def`. |
 | q13 | Partial | Yes | Mentions `build_wheel` while discussing metadata behavior, without directly identifying it as the required hook. |
 | q18 | Wrong | Yes | Gives an unrelated initial-value sentence instead of the mutable-default restriction. |
-| q19 | Abstained | Yes | Misses `__post_init__`. |
 | q20 | Abstained | No | Misses the “walrus” nickname. |
 | q21 | Wrong | No | Returns an unrelated discussion of `typing` and `builtins` instead of `list[str]`. |
 | q22 | Partial | Yes | Explains `Literal` using one value but does not show the requested form for several specific values. |
@@ -51,6 +53,6 @@ The same filename rule changes q14 to `pyproject.toml`, supported by a retrieved
 | q39 | Abstained | Yes | Misses the `rcN` release-candidate form. |
 | q40 | Wrong | Yes | Returns pattern-binding prose instead of the rule prohibiting an unparenthesized standalone assignment expression. |
 
-Among the 14 remaining partial or wrong answers, 11 had relevant evidence in the top five. The main unresolved issue is selection: a question-word overlap score often prefers topical or unrelated prose over the answer-bearing span. The three partial or wrong answers without an evidence hit (q21, q23, q25), plus two abstentions without a hit (q20, q28), need retrieval or question wording work. The other abstentions (q05, q19, q39) have evidence available but the selector rejects it.
+Among the 14 remaining partial or wrong answers, 11 had relevant evidence in the top five. The main unresolved issue is selection: a question-word overlap score often prefers topical or unrelated prose over the answer-bearing span. The three partial or wrong answers without an evidence hit (q21, q23, q25), plus two abstentions without a hit (q20, q28), need retrieval or question wording work. The other abstentions (q05, q39) have evidence available but the selector rejects it.
 
-The q02, q03, q01, q07, and filename reruns' regex proxies report 16/40, 17/40, 18/40, 19/40, and 21/40 evidence matches respectively. All have 34/40 gold-document retrieval hits. Regex matches do not establish completeness or correctness; for example, the proxy accepts q13's incidental `build_wheel` mention as evidence although the user's grade is Partial.
+The q02, q03, q01, q07, filename, and method reruns' regex proxies report 16/40, 17/40, 18/40, 19/40, 21/40, and 22/40 evidence matches respectively. All have 34/40 gold-document retrieval hits. Regex matches do not establish completeness or correctness; for example, the proxy accepts q13's incidental `build_wheel` mention as evidence although the user's grade is Partial.

@@ -87,6 +87,15 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(R.answer_extractive(build_requirements, ret.search(build_requirements), ret),
                          "pyproject.toml")
 
+    def test_answer_selects_method_by_role(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        after_constructor = "Which method can you define to run extra initialisation after the generated constructor?"
+        self.assertEqual(R.answer_extractive(after_constructor, ret.search(after_constructor), ret),
+                         "__post_init__()")
+        generated_constructor = "Which method is generated as the dataclass constructor?"
+        self.assertEqual(R.answer_extractive(generated_constructor, ret.search(generated_constructor), ret),
+                         "__init__()")
+
     def test_answer_uses_decorator_named_in_section_heading(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What decorator makes a protocol class usable with isinstance?"

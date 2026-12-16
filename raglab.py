@@ -244,6 +244,41 @@ def answer_extractive(question, hits, retriever):
                     file_cands.append((score, -rank, match.group(1)))
         if file_cands:
             return max(file_cands)[-1]
+    # A method question needs a method name, not just prose about methods.
+    # Compare name parts with the requested role (including common temporal
+    # and constructor terms), then use local passage overlap to break ties.
+    method_question = re.search(
+        r"^\s*(?:what|which)\s+(?:[a-z-]+\s+){0,3}method\b", question.lower())
+    if method_question:
+        role_terms = set(q_terms)
+        if re.search(r"\b(?:initiali[sz]\w*|constructor)\b", question.lower()):
+            role_terms.add("init")
+        if "after" in q:
+            role_terms.add("post")
+        if "before" in q:
+            role_terms.add("pre")
+        method_names = re.compile(r"``(__[A-Za-z0-9_]+__|[A-Za-z_]\w*\([^`]*\))``")
+        method_cands = []
+        for rank, hit in enumerate(hits):
+            parts = [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])
+                     if len(s.split()) >= 2]
+            for sentence in parts:
+                shared = q_terms & answer_terms(sentence)
+                if not shared - {"method"}:
+                    continue
+                for match in method_names.finditer(sentence):
+                    name = match.group(1).split("(")[0]
+                    name_parts = set(re.findall(r"[a-z]+", name.lower()))
+                    name_overlap = len(name_parts & role_terms)
+                    nearby = sentence[max(0, match.start() - 50):match.end() + 50]
+                    if not name_overlap or not re.search(
+                            r"\b(?:method|function|constructor|call(?:ed)?)\b", nearby, re.I):
+                        continue
+                    score = (sum(weights[t] for t in shared) / math.sqrt(len(tokens(sentence)) + 5)
+                             / (1 + 0.25 * rank))
+                    method_cands.append((name_overlap, score, -rank, name))
+        if method_cands:
+            return max(method_cands)[-1] + "()"
     cands = []
     for rank, hit in enumerate(hits):
         # Short aphorisms and list items can contain the entire answer.
