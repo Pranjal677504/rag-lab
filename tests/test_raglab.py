@@ -47,6 +47,29 @@ class RetrievalTests(unittest.TestCase):
         self.assertIn('mode: Literal["r", "w", "a", "x", "r+", "w+", "a+", "x+"]', answer)
         self.assertNotIn("Literal[4]", answer)
 
+    def test_first_support_release_abstains_without_attributed_version(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "fu01")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertTrue(any("pip 19.0" in hit["text"] and "in-tree backends" in hit["text"]
+                            for hit in hits))
+        self.assertEqual(R.answer_extractive(question, hits, ret), R.ABSTAIN)
+
+    def test_first_support_release_uses_explicit_tool_feature_attribution(self):
+        chunks = []
+        for passage in (
+            "Atlas 1.2 first supported remote plugin loading.",
+            "Orion 9.0 first supported local plugin loading.",
+            "Atlas 2.4 first supported local plugin loading.",
+        ):
+            chunks.append({"doc": "release-notes", "section": "Releases", "text": passage,
+                           "index_text": passage})
+        ret = R.Retriever(chunks, "bm25")
+        question = "Which Atlas release first supported local plugin loading?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret), "Atlas 2.4")
+
     def test_answer_explains_decorator_marker_and_influences(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "Which character was chosen to introduce a decorator, and what other languages' usage influenced it?"
