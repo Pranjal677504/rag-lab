@@ -96,6 +96,16 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(R.answer_extractive(generated_constructor, ret.search(generated_constructor), ret),
                          "__init__()")
 
+    def test_answer_selects_hook_by_role(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        wheel = "Which hook must a build backend implement to produce a wheel?"
+        self.assertEqual(R.answer_extractive(wheel, ret.search(wheel), ret), "build_wheel")
+        metadata = "Which optional hook lets a backend prepare wheel metadata without building a wheel?"
+        self.assertEqual(R.answer_extractive(metadata, ret.search(metadata), ret),
+                         "prepare_metadata_for_build_wheel")
+        sdist = "Which hook must a build backend implement to produce an sdist?"
+        self.assertEqual(R.answer_extractive(sdist, ret.search(sdist), ret), "build_sdist")
+
     def test_answer_uses_decorator_named_in_section_heading(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What decorator makes a protocol class usable with isinstance?"

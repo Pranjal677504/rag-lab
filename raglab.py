@@ -244,6 +244,30 @@ def answer_extractive(question, hits, retriever):
                     file_cands.append((score, -rank, match.group(1)))
         if file_cands:
             return max(file_cands)[-1]
+    # A hook's defining section and signature identify its role more directly
+    # than later prose that mentions several hooks together. Match the role
+    # words to the defined name, favoring names without unrelated parts.
+    hook_question = re.search(
+        r"^\s*(?:what|which)\s+(?:[a-z-]+\s+){0,3}hook\b", question.lower())
+    if hook_question:
+        hook_cands = []
+        for rank, hit in enumerate(hits):
+            name = hit["section"].strip()
+            if not re.fullmatch(r"[A-Za-z_]\w*", name):
+                continue
+            signature = re.search(rf"\bdef\s+{re.escape(name)}\s*\(", hit["text"])
+            if not signature:
+                continue
+            name_terms = answer_terms(name.replace("_", " "))
+            shared_name = q_terms & name_terms
+            if not shared_name:
+                continue
+            role = hit["text"][signature.start():signature.start() + 220]
+            role_overlap = sum(weights[t] for t in q_terms & answer_terms(role))
+            hook_cands.append((len(shared_name), len(shared_name) / len(name_terms),
+                               role_overlap / (1 + 0.25 * rank), -rank, name))
+        if hook_cands:
+            return max(hook_cands)[-1]
     # A method question needs a method name, not just prose about methods.
     # Compare name parts with the requested role (including common temporal
     # and constructor terms), then use local passage overlap to break ties.
