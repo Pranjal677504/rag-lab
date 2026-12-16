@@ -1,6 +1,6 @@
 # q01–q40 answer audit
 
-This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The q02 rerun changes only q02 from Partial to Complete; the q03 rerun changes only q03 from Wrong to Complete; the q01 rerun changes only q01 from Abstained to Complete; the q07 rerun changes only q07 from Wrong to Complete. The filename rerun changes q08 and q14 from Wrong to Complete; the method rerun changes q19 from Abstained to Complete; the hook rerun changes q13 from Partial to Complete; the list rerun changes q39 from Abstained to Complete; the nearby-evidence rerun changes q05 from Abstained to Complete; the conditional-outcome rerun changes only q18 from Wrong to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
+This audit tracks the 40 development questions in `eval/questions.jsonl`, using the default BM25 retriever, top five chunks, and extractive selector. The labels start from the user's original q01–q40 grades. The q02 rerun changes only q02 from Partial to Complete; the q03 rerun changes only q03 from Wrong to Complete; the q01 rerun changes only q01 from Abstained to Complete; the q07 rerun changes only q07 from Wrong to Complete. The filename rerun changes q08 and q14 from Wrong to Complete; the method rerun changes q19 from Abstained to Complete; the hook rerun changes q13 from Partial to Complete; the list rerun changes q39 from Abstained to Complete; the nearby-evidence rerun changes q05 from Abstained to Complete; the conditional-outcome rerun changes only q18 from Wrong to Complete; the multi-string annotation rerun changes only q22 from Partial to Complete. These are semantic answer labels, distinct from the evidence-regex proxy.
 
 | Audit | Complete | Partial | Wrong | Abstained |
 |---|---:|---:|---:|---:|
@@ -15,6 +15,7 @@ This audit tracks the 40 development questions in `eval/questions.jsonl`, using 
 | After list extraction fix | 24 | 3 | 10 | 3 |
 | After nearby evidence fix | 25 | 3 | 10 | 2 |
 | After conditional outcome fix | 26 | 3 | 9 | 2 |
+| After multi-string annotation fix | 27 | 2 | 9 | 2 |
 
 The original grades are: Complete q04, q06, q09, q10, q12, q15, q16, q17, q24, q26, q32, q34, q35, q37, q38; Partial q02, q13, q22, q23, q36; Wrong q03, q07, q08, q11, q14, q18, q21, q25, q27, q29, q30, q31, q33, q40; Abstained q01, q05, q19, q20, q28, q39.
 
@@ -40,6 +41,8 @@ q05's top five include a topical PEP 318 history chunk at rank three, but its `W
 
 q18's rank-one PEP 557 `Default factory functions` chunk led the old selector to the unrelated “initial value” sentence, scoring 4.925. The rank-five `Mutable default values` chunk states that a list default raises `TypeError` (old sentence score 0.296) and shows `field(default_factory=list)` as the remedy (old window score 0.765). For a “what happens if” question, the selector now matches the condition to its stated outcome and includes a remedy from the same retrieved section. The answer explicitly attributes `TypeError` to the checked-in PEP 557 snapshot; Python 3.12 instead raises `ValueError` for this case. The regression test requires the PEP's outcome and remedy and excludes the unrelated initial-value sentence.
 
+q22's rank-one PEP 586 `Abstract` chunk shows only `Literal[4]`. The sentence selector also splits the flattened `x: Literal[4]` annotation at `x:`, leaving the answer unfinished. The PEP's `Shortening unions of literals` section contains a complete parameter annotation with several string values, but its chunk ranks 288th for q22. For questions about several string choices, the selector now takes the type construct from the first retrieved chunk and checks at most 64 chunks in that same PEP for a bracket-balanced parameter annotation whose values are all strings. It returns `mode: Literal["r", "w", "a", "x", "r+", "w+", "a+", "x+"]` with an explanation. The regression test requires that complete example. The 40-question rerun changed only q22; its evidence-regex proxy changes from false to true.
+
 ## Remaining failures
 
 `Evidence hit` means one of the top five chunks from the gold PEP matches the question's evidence regex. It does not mean the selected answer uses that chunk.
@@ -49,7 +52,6 @@ q18's rank-one PEP 557 `Default factory functions` chunk led the old selector to
 | q11 | Wrong | Yes | Discusses `await` grammar instead of the prohibition on `yield` in `async def`. |
 | q20 | Abstained | No | Misses the “walrus” nickname. |
 | q21 | Wrong | No | Returns an unrelated discussion of `typing` and `builtins` instead of `list[str]`. |
-| q22 | Partial | Yes | Explains `Literal` using one value but does not show the requested form for several specific values. |
 | q23 | Partial | No | Explains required versus optional TypedDict keys but omits `total=False`. |
 | q25 | Wrong | No | Selects an unrelated metadata passage instead of `Annotated[...]`. |
 | q27 | Wrong | Yes | Selects an unrelated `@coroutine` example instead of `ParamSpec`. |

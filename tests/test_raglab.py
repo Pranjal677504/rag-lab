@@ -40,6 +40,13 @@ class RetrievalTests(unittest.TestCase):
             "3. Local application/library specific imports.",
         )
 
+    def test_answer_gives_complete_multi_string_parameter_annotation(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "How do I say that a parameter only accepts a few specific values such as particular strings?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        self.assertIn('mode: Literal["r", "w", "a", "x", "r+", "w+", "a+", "x+"]', answer)
+        self.assertNotIn("Literal[4]", answer)
+
     def test_answer_explains_decorator_marker_and_influences(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "Which character was chosen to introduce a decorator, and what other languages' usage influenced it?"

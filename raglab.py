@@ -1,5 +1,5 @@
 """Small RAG over Python PEPs: chunking, retrieval, generation, faithfulness checks."""
-import math, os, pathlib, re, time, unicodedata
+import ast, math, os, pathlib, re, time, unicodedata
 from collections import Counter
 
 import numpy as np
@@ -206,6 +206,39 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # A question about several string choices needs a complete parameter
+    # annotation. The first retrieved passage may introduce the type with only
+    # one value, so look for a multi-value example in that same document.
+    if (hits and re.search(r"\b(?:few|several|multiple|many|two)\b", question, re.I)
+            and re.search(r"\bstrings?\b", question, re.I)
+            and re.search(r"\bparameters?\b", question, re.I)):
+        type_name = re.search(r"\b([A-Z]\w*)\s*\[[^]]+\]", hits[0]["text"])
+        if type_name:
+            name = type_name.group(1)
+            checked = 0
+            for chunk in retriever.chunks:
+                if chunk["doc"] != hits[0]["doc"]:
+                    continue
+                checked += 1
+                if checked > 64:
+                    break
+                passage = chunk["text"]
+                for match in re.finditer(rf"\b([A-Za-z_]\w*)\s*:\s*{re.escape(name)}\[", passage):
+                    start = match.end() - 1
+                    depth = 0
+                    for end in range(start, len(passage)):
+                        depth += (passage[end] == "[") - (passage[end] == "]")
+                        if depth == 0:
+                            break
+                    else:
+                        continue
+                    try:
+                        values = ast.literal_eval("(" + passage[start + 1:end] + ")")
+                    except (SyntaxError, ValueError):
+                        continue
+                    if isinstance(values, tuple) and len(values) >= 2 and all(isinstance(v, str) for v in values):
+                        annotation = passage[match.start():end + 1]
+                        return f"Use `{annotation}` to restrict the parameter to those specific string values."
     # PEP section headings sometimes name the exact symbol while the prose
     # beneath them discusses caveats instead of repeating the name.
     if re.search(r"\b(?:what|which) decorator\b", question.lower()):
