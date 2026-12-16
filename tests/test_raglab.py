@@ -83,6 +83,23 @@ class RetrievalTests(unittest.TestCase):
         missing_topic = "What is the maximum recursion depth allowed by default?"
         self.assertEqual(R.answer_extractive(missing_topic, ret.search(missing_topic), ret), R.ABSTAIN)
 
+    def test_answer_explains_rejected_default_and_factory_remedy(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "What happens if I give a dataclass field a list as its default value?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        self.assertIn("PEP 557", answer)
+        self.assertRegex(answer, r"raise.*TypeError")
+        self.assertIn("list", answer)
+        self.assertIn("field(default_factory=list)", answer)
+        self.assertNotIn("ValueError", answer)
+        self.assertNotIn("no other way to give the field an initial value", answer)
+        dict_question = "What happens if I give a dataclass field a dict as its default value?"
+        dict_answer = R.answer_extractive(dict_question, ret.search(dict_question), ret)
+        self.assertIn("PEP 557", dict_answer)
+        self.assertRegex(dict_answer, r"raise.*TypeError.*dict")
+        self.assertNotIn("field(default_factory=list)", dict_answer)
+        self.assertNotIn("field(default_factory=", dict_answer)
+
     def test_answer_selects_saying_that_contrasts_both_named_terms(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "Which saying in Python's guiding aphorisms contrasts explicit with implicit?"

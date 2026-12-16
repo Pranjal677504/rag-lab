@@ -382,6 +382,55 @@ def answer_extractive(question, hits, retriever):
                     method_cands.append((name_overlap, score, -rank, name))
         if method_cands:
             return max(method_cands)[-1] + "()"
+    # Conditional questions need the stated consequence of the condition,
+    # not a nearby sentence that merely repeats "happens" or "give". Keep
+    # a remedy from the same retrieved section when its example is available.
+    conditional = re.search(r"^\s*what\s+(?:would\s+)?happens?\s+if\s+(.+)", question, re.I)
+    if conditional:
+        condition_terms = answer_terms(conditional.group(1))
+        focus = re.search(r"\b(?:a|an)\s+([a-z_]\w*)\s+as\b", conditional.group(1), re.I)
+        focus_term = focus.group(1).lower() if focus else None
+        outcome_cands = []
+        for rank, hit in enumerate(hits):
+            parts = [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])
+                     if len(s.split()) >= 2]
+            for i, sentence in enumerate(parts):
+                stated_condition = re.search(r"\b(?:if|when)\b", sentence, re.I)
+                if not (stated_condition and re.search(
+                        r"\b(?:will|would|raise[sd]?|reject(?:ed|s)?|prohibit(?:ed|s)?|error|result(?:s|ed)?|becomes?)\b",
+                        sentence, re.I)):
+                    continue
+                if focus_term and focus_term not in answer_terms(sentence[stated_condition.start():]):
+                    continue
+                shared = condition_terms & answer_terms(sentence + " " + hit["section"])
+                if len(shared) < 2:
+                    continue
+                remedy = None
+                for later in parts[i + 1:i + 6]:
+                    if not re.search(r"\b(?:use|using|instead|avoid|remedy|alternative)\b", later, re.I):
+                        continue
+                    calls = list(re.finditer(r"\b[A-Za-z_]\w*\([^()]*\)", later))
+                    factory_calls = [(call, re.search(r"\bdefault_factory\s*=\s*([A-Za-z_]\w*)", call.group()))
+                                     for call in calls]
+                    factory_calls = [(call, factory) for call, factory in factory_calls if factory]
+                    if factory_calls:
+                        call = next((call for call, factory in factory_calls
+                                     if factory.group(1).lower() == focus_term), None)
+                    else:
+                        call = calls[0] if calls else None
+                    if call:
+                        remedy = (later.split("::")[0].strip().rstrip("."), call.group())
+                        break
+                outcome = re.sub(r"^Instead,\s*", "", sentence, flags=re.I)
+                source = re.fullmatch(r"pep-(\d+)", hit["doc"])
+                label = f"According to PEP {int(source.group(1))}, " if source else ""
+                answer = label + outcome
+                if remedy:
+                    answer += f" {remedy[0]}: {remedy[1]}."
+                score = sum(weights[t] for t in shared) / (1 + 0.5 * rank) + bool(remedy)
+                outcome_cands.append((score, answer))
+        if outcome_cands:
+            return max(outcome_cands)[-1]
     cands = []
     for rank, hit in enumerate(hits):
         # Short aphorisms and list items can contain the entire answer.
