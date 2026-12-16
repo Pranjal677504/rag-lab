@@ -156,6 +156,24 @@ class RetrievalTests(unittest.TestCase):
         missing_topic = "What is the maximum recursion depth allowed by default?"
         self.assertEqual(R.answer_extractive(missing_topic, ret.search(missing_topic), ret), R.ABSTAIN)
 
+    def test_default_numeric_bound_abstains_without_a_stated_limit(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "fu05")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertTrue(all(hit["doc"] == "pep-0654" for hit in hits))
+        self.assertTrue(any("traceback.print_exception" in hit["text"] for hit in hits))
+        self.assertEqual(R.answer_extractive(question, hits, ret), R.ABSTAIN)
+
+    def test_default_numeric_bound_accepts_explicit_frame_count(self):
+        passage = "CPython displays a default maximum of 12 traceback frames for an ExceptionGroup."
+        chunk = {"doc": "spec", "section": "ExceptionGroup traceback limits",
+                 "text": passage, "index_text": passage}
+        ret = R.Retriever([chunk], "bm25")
+        question = "What is the default maximum number of traceback frames displayed for an ExceptionGroup in CPython?"
+        self.assertEqual(R.answer_extractive(question, ret.search(question), ret), passage)
+
     def test_answer_explains_rejected_default_and_factory_remedy(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What happens if I give a dataclass field a list as its default value?"

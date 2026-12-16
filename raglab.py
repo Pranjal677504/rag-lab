@@ -362,6 +362,8 @@ def answer_extractive(question, hits, retriever):
                     bound_cands.append((score, -rank, -position, sentence.strip()))
         if bound_cands:
             return max(bound_cands)[-1]
+        if re.search(r"\bdefault\s+(?:maximum|minimum)\s+number\b", question, re.I):
+            return ABSTAIN
     # For a question asking which file has a particular role, score actual
     # filenames against the sentence that names them. Repeated topic words in
     # an unrelated passage (or a dotted attribute) are not a file answer.
