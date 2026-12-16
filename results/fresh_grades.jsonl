@@ -1,0 +1,25 @@
+{"id": "f01", "grade": "Complete", "reason": "States both permitted break positions and the local-consistency condition."}
+{"id": "f02", "grade": "Abstained", "reason": "The aphorism is retrieved, but the answer is NOT IN DOCUMENTS."}
+{"id": "f03", "grade": "Complete", "reason": "Explains that tools strip the minimum common indentation after the first line."}
+{"id": "f04", "grade": "Complete", "reason": "States that a true exit result swallows the exception."}
+{"id": "f05", "grade": "Partial", "reason": "Mentions the first StopIteration argument, but discusses the yield-from result instead of StopIteration.value and omits the None case."}
+{"id": "f06", "grade": "Complete", "reason": "States that system site directories are added after virtual-environment directories, which gives local packages precedence."}
+{"id": "f07", "grade": "Complete", "reason": "States that the implicit epoch is 0."}
+{"id": "f08", "grade": "Complete", "reason": "States that all operations are allowed on Any."}
+{"id": "f09", "grade": "Complete", "reason": "Names StopAsyncIteration as the exception ending async iteration."}
+{"id": "f10", "grade": "Complete", "reason": "Directly says to double a literal brace and gives examples, despite unrelated trailing text."}
+{"id": "f11", "grade": "Wrong", "reason": "Selects a rejected proposal to initialize annotated variables; it does not answer that annotation alone leaves a variable uninitialized."}
+{"id": "f12", "grade": "Wrong", "reason": "Describes implementing Protocol in typing, not a module satisfying a protocol. The regex match is a false positive."}
+{"id": "f13", "grade": "Wrong", "reason": "Gives ValueError for a class definition condition rather than FrozenInstanceError on assignment."}
+{"id": "f14", "grade": "Partial", "reason": "States that := binds more tightly than comma but omits that it binds less tightly than other operators."}
+{"id": "f15", "grade": "Complete", "reason": "Lists the supported literal value kinds, including ints, byte strings, bools, Enum values and None."}
+{"id": "f16", "grade": "Complete", "reason": "The code comment identifies director as an invalid TypedDict key, although the answer includes extra fragments."}
+{"id": "f17", "grade": "Complete", "reason": "States the default False setting and that extras are stripped."}
+{"id": "f18", "grade": "Complete", "reason": "Identifies P.args as positional and P.kwargs as keyword arguments."}
+{"id": "f19", "grade": "Wrong", "reason": "Discusses capture-pattern binding, not the same-name rule for OR-pattern branches."}
+{"id": "f20", "grade": "Partial", "reason": "Explains that later except-star clauses can match remaining exceptions, but omits propagation when none match."}
+{"id": "fu01", "grade": "Wrong", "reason": "Provides build-frontend terminology but no pip release."}
+{"id": "fu02", "grade": "Abstained", "reason": "Correctly returns NOT IN DOCUMENTS for the unspecified disk size."}
+{"id": "fu03", "grade": "Wrong", "reason": "Discusses Literal type inference but gives no first PyPI project."}
+{"id": "fu04", "grade": "Wrong", "reason": "Returns a truncated P.args/P.kwargs annotation, not a mypy release."}
+{"id": "fu05", "grade": "Wrong", "reason": "Discusses traceback links, not a default frame-count limit."}
