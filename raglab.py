@@ -162,6 +162,10 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     comparison_terms = answer_terms(" ".join(comparison.groups())) if comparison else set()
     relation_word = comparison.group().split()[0] if comparison else None
+    named_form = re.search(
+        r"^\s*(?:what|which)\s+(?:[a-z-]+\s+){0,3}"
+        r"(expression|syntax|operator|construct|hook|decorator|keyword|annotation|method|table|type)\b",
+        question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
     # PEP section headings sometimes name the exact symbol while the prose
@@ -229,10 +233,17 @@ def answer_extractive(question, hits, retriever):
                 heading_terms = answer_terms(hit["index_text"].split(". ")[0])
                 if any(weights[t] >= 5 and t not in heading_terms for t in shared):
                     score *= 1.35
-                cands.append((score, passage, hit, shared, overlap))
+                # Prefer a passage that introduces the requested construct and
+                # shows its code form, rather than prose that only describes it.
+                direct_form = bool(named_form and re.search(
+                    rf"\b(?:following|new)\s+(?:new\s+)?{named_form.group(1)}\b.{{0,120}}::\s*\S+",
+                    passage, re.I))
+                if direct_form:
+                    score *= 2.5
+                cands.append((score, passage, hit, shared, overlap, direct_form))
     if not cands:
         return ABSTAIN
-    _, best, source, shared, overlap = max(cands, key=lambda c: c[0])
+    _, best, source, shared, overlap, direct_form = max(cands, key=lambda c: c[0])
     short_answer = (len(best.split()) <= 8 and len(shared) == 1
                     and max((weights[t] for t in shared), default=0) >= 4
                     and bool(q_terms & answer_terms(source["index_text"].split(". ")[0])))
@@ -246,7 +257,7 @@ def answer_extractive(question, hits, retriever):
     title_section = source["index_text"].split(". ")[0] + " " + source["section"]
     asks_for_type_syntax = re.search(r"\b(?:type|annotation|annotated|optional)\b", question.lower())
     contains_type_syntax = re.search(r"``[A-Z][A-Za-z0-9_]*``|\b\w+\s*\|\s*\w+", best)
-    if (overlap < 8 and len(shared) <= 3 and not (q_terms & answer_terms(title_section))
+    if (overlap < 8 and len(shared) <= 3 and not direct_form and not (q_terms & answer_terms(title_section))
             and not (asks_for_type_syntax and contains_type_syntax)):
         return ABSTAIN
     # For questions that name a setting, the selected passage must discuss

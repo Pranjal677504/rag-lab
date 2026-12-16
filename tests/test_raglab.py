@@ -69,6 +69,14 @@ class RetrievalTests(unittest.TestCase):
         missing_topic = "Which quantum saying contrasts explicit with implicit?"
         self.assertEqual(R.answer_extractive(missing_topic, ret.search(missing_topic), ret), R.ABSTAIN)
 
+    def test_answer_names_expression_and_explains_delegation(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = "What new expression lets a generator hand off part of its work to another generator?"
+        answer = R.answer_extractive(question, ret.search(question), ret)
+        self.assertIn("yield from <expr>", answer)
+        self.assertIn("iterator is run to exhaustion", answer)
+        self.assertIn("delegating generator", answer)
+
     def test_answer_uses_decorator_named_in_section_heading(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What decorator makes a protocol class usable with isinstance?"
