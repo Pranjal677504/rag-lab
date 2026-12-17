@@ -240,6 +240,22 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # For an object-kind compatibility question, require an acceptance rule
+    # about that object and the expected interface, with its condition stated.
+    acceptance_question = re.search(
+        r"^\s*can\s+(?:an?\s+|the\s+)?(.+?)\s+"
+        r"(?:satisfy|implement|conform to)\s+(?:an?\s+|the\s+)?(.+?)"
+        r"(?:\s+without\b.*)?\?\s*$", question, re.I)
+    if acceptance_question:
+        kind, interface = map(re.escape, acceptance_question.groups())
+        acceptance = re.compile(
+            rf"^(?:an?\s+|the\s+)?{kind}(?:\s+object)?\s+(?:is|can be)\s+accepted\s+where\s+"
+            rf"(?:an?\s+|the\s+)?{interface}\s+is\s+expected\s+if\b"
+            rf".{{0,160}}\b(?:is|are)\s+compatible\s+with\b.{{0,80}}\b{interface}\b", re.I)
+        for hit in hits:
+            for sentence in sentences(hit["text"]):
+                if acceptance.search(sentence):
+                    return f"Yes. {sentence}"
     # Bare annotation questions need the stated runtime effect, rather than
     # a proposal to initialize the name. A nearby read example supplies the
     # consequence when no value was assigned.
