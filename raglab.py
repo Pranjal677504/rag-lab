@@ -240,6 +240,33 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # Bare annotation questions need the stated runtime effect, rather than
+    # a proposal to initialize the name. A nearby read example supplies the
+    # consequence when no value was assigned.
+    if (hits and re.match(r"\s*(?:does|do|is|are)\b", question, re.I)
+            and re.search(r"\bannotat\w*\b", question, re.I)
+            and re.search(r"\binitiali[sz]\w*\b", question, re.I)
+            and re.search(r"\b(?:only|bare|without|no)\b", question, re.I)):
+        checked = 0
+        for chunk in retriever.chunks:
+            if chunk["doc"] != hits[0]["doc"]:
+                continue
+            checked += 1
+            if checked > 64:
+                break
+            if re.search(r"reject|proposal", chunk["section"], re.I):
+                continue
+            outcome = re.search(r"\b(?:omitting|without|bare|no)\b[^.!?]{0,160}\buninitialized\b",
+                                chunk["text"], re.I)
+            if not outcome:
+                continue
+            following = chunk["text"][outcome.end():outcome.end() + 160]
+            example = re.search(r"\bprint\(\s*([A-Za-z_]\w*)\s*\)\s*#\s*raises\s+([A-Za-z_]\w*)\b",
+                                following)
+            if (example and re.search(rf"\b{re.escape(example.group(1))}\s*:", following[:example.start()])
+                    and not re.search(r"\bdef\s+\w+\s*\(", following[:example.start()])):
+                statement = outcome.group().strip().rstrip(":")
+                return f"No. {statement}. Reading it at module scope can raise {example.group(2)}."
     # For a dotted attribute question, prefer a prose definition that names
     # both the owner and attribute. It may be outside the retrieved top five.
     dotted = set(re.findall(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b", question))
