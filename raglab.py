@@ -500,6 +500,29 @@ def answer_extractive(question, hits, retriever):
                 outcome_cands.append((score, answer))
         if outcome_cands:
             return max(outcome_cands)[-1]
+    # A named collection of short sayings can answer a topic question with
+    # one complete saying. Use its title/section for context, then require a
+    # unique topic match among the individual sayings.
+    saying_question = re.search(
+        r"^\s*(?:how|what)\s+does\s+(.+?)\s+(?:say|advise|recommend)\s+"
+        r"(?:(?:about|on|regarding|handling)\s+)?(.+?)\s*\?\s*$", question, re.I)
+    if saying_question and not comparison_terms:
+        name_terms = answer_terms(saying_question.group(1))
+        topic_terms = answer_terms(saying_question.group(2))
+        matches = set()
+        if name_terms and topic_terms:
+            for hit in hits:
+                heading = hit["index_text"].split(". ", 1)[0] + " " + hit["section"]
+                if not name_terms <= answer_terms(heading):
+                    continue
+                parts = [s.strip() for s in re.split(r"(?<=[.!?:])\s+(?=[A-Z`\"*-])", hit["text"])
+                         if s.strip()]
+                sayings = [s for s in parts if 2 <= len(s.split()) <= 25 and s[-1] in ".!?"]
+                if len(sayings) < 4 or len(sayings) * 4 < len(parts) * 3:
+                    continue
+                matches.update(s for s in sayings if topic_terms <= answer_terms(s))
+        if len(matches) == 1:
+            return next(iter(matches))
     cands = []
     for rank, hit in enumerate(hits):
         # Short aphorisms and list items can contain the entire answer.

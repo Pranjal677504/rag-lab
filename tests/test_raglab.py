@@ -199,6 +199,15 @@ class RetrievalTests(unittest.TestCase):
         missing_topic = "Which quantum saying contrasts explicit with implicit?"
         self.assertEqual(R.answer_extractive(missing_topic, ret.search(missing_topic), ret), R.ABSTAIN)
 
+    def test_answer_selects_unique_saying_about_frozen_topic(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "f02")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertEqual(R.answer_extractive(question, hits, ret),
+                         "In the face of ambiguity, refuse the temptation to guess.")
+
     def test_answer_names_expression_and_explains_delegation(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What new expression lets a generator hand off part of its work to another generator?"
