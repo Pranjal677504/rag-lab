@@ -310,6 +310,65 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(R.answer_extractive(build_requirements, ret.search(build_requirements), ret),
                          "pyproject.toml")
 
+    def test_answer_identifies_build_system_dependency_key(self):
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        question = (
+            "What is the key that lists build system "
+            "dependencies in pyproject.toml?"
+        )
+
+        hits = ret.search(question)
+        answer = R.answer_extractive(question, hits, ret)
+
+        self.assertEqual(hits[0]["doc"], "pep-0518")
+        self.assertRegex(answer, r"\brequires\b")
+
+    def test_configuration_key_uses_its_documented_purpose(self):
+        passages = (
+            "The cache timeout in service.ini controls how long records stay warm. "
+            "This configuration guide also discusses the cache timeout setting.",
+            "In service.ini, the ``expiry_window`` key stores the cache timeout in seconds.",
+            "In service.ini, the ``log_level`` key controls diagnostic logging detail.",
+        )
+        chunks = [{"doc": "guide", "section": "Settings", "text": passage,
+                   "index_text": passage} for passage in passages]
+        ret = R.Retriever(chunks, "bm25")
+        question = "Which configuration key stores the cache timeout in service.ini?"
+        self.assertEqual(R.answer_extractive(question, chunks, ret), "expiry_window")
+
+    def test_configuration_key_links_following_purpose_statement(self):
+        passage = ("One field is defined for the queue: ``retry_limit``. "
+                   "This field sets the number of failed attempts before a job is abandoned.")
+        chunk = {"doc": "guide", "section": "Queue", "text": passage, "index_text": passage}
+        ret = R.Retriever([chunk], "bm25")
+        question = "What is the field that sets the number of failed attempts?"
+        self.assertEqual(R.answer_extractive(question, [chunk], ret), "retry_limit")
+
+    def test_configuration_key_abstains_without_purpose_attribution(self):
+        passages = (
+            "In service.ini, the cache timeout affects record expiry; "
+            "the ``log_level`` key controls diagnostic logging detail.",
+            "The service.ini guide describes cache timeout behavior but names no setting for it.",
+            "In service.ini, the ``debug_mode`` key does not store the cache timeout.",
+            "In service.ini, the ``log_level`` key controls logging; "
+            "the cache timeout is configured elsewhere.",
+            "In service.ini, the ``log_level`` key controls logging, "
+            "while the cache timeout uses a separate setting.",
+            "In service.ini, the ``log_level`` key controls logging, "
+            "and the cache timeout uses a separate setting.",
+            "In service.ini, the ``log_level`` key controls logging. "
+            "This key sets logging detail; the cache timeout is configured elsewhere.",
+        )
+        chunks = [{"doc": "guide", "section": "Settings", "text": passage,
+                   "index_text": passage} for passage in passages]
+        ret = R.Retriever(chunks, "bm25")
+        question = "Which configuration key stores the cache timeout in service.ini?"
+        self.assertEqual(R.answer_extractive(question, chunks, ret), R.ABSTAIN)
+
+    def test_configuration_key_selector_ignores_questions_about_key_behavior(self):
+        question = "What does each key in feature-options name?"
+        self.assertIsNone(R.configuration_key_answer(question, []))
+
     def test_answer_selects_method_by_role(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         after_constructor = "Which method can you define to run extra initialisation after the generated constructor?"

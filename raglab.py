@@ -151,6 +151,67 @@ def answer_terms(text):
     return out
 
 
+def configuration_key_answer(question, hits):
+    """Resolve a named configuration key from a definition of its purpose."""
+    request = re.match(
+        r"\s*(?:what|which)\s+(?!(?:does?|did|can|should|would|will)\b)"
+        r"(?:(?:is|was)\s+(?:the|a)\s+)?"
+        r"(?:(?:name|identifier)\s+of\s+(?:the|a)\s+)?"
+        r"(?:[\w-]+\s+){0,3}(?:key|field|setting|property)\b",
+        question, re.I)
+    if not request:
+        return None
+    purpose = question[request.end():].rstrip(" ?")
+    filename = re.search(r"\b[\w-]+\.[\w-]+\b", purpose)
+    if filename:
+        purpose = purpose[:filename.start()] + purpose[filename.end():]
+    purpose_terms = answer_terms(purpose) - {
+        "list", "store", "contain", "specify", "define", "hold", "set",
+        "control", "provide", "use", "value", "name", "call",
+    }
+    if not purpose_terms:
+        return ABSTAIN
+
+    key_name = re.compile(r"``([A-Za-z_][\w-]*)``")
+    key_noun = r"(?:key|field|setting|property)"
+    clause_break = r";\s*|,?\s+(?:but|whereas|while)\s+|,\s+and\s+"
+    candidates = []
+    for rank, hit in enumerate(hits):
+        if filename and filename.group().lower() not in hit["index_text"].lower():
+            continue
+        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z`\"*-])", hit["text"])
+        for position, sentence in enumerate(parts):
+            # A nearby clause may discuss the requested topic while defining
+            # a different key. Only use the clause that names the candidate.
+            clauses = re.split(clause_break, sentence, flags=re.I)
+            for clause in clauses:
+                names = list(key_name.finditer(clause))
+                if len(names) != 1:
+                    continue
+                match = names[0]
+                before, after = clause[:match.start()], clause[match.end():]
+                named_after = (re.match(rf"\s*{key_noun}\b", after, re.I)
+                               or re.match(rf"\s+is\s+(?:a|the)\s+(?:configuration\s+)?{key_noun}\b",
+                                           after, re.I))
+                named_before = re.search(
+                    rf"\b{key_noun}\b[^.!?]{{0,140}}(?:[:=]|\bis|\bnamed|\bcalled)\s*$",
+                    before, re.I)
+                if not (named_after or named_before):
+                    continue
+                direct_role = clause[match.start():] if named_after else clause
+                role = direct_role
+                if position + 1 < len(parts) and re.match(
+                        rf"\s*(?:this|the)\s+{key_noun}\b", parts[position + 1], re.I):
+                    role += " " + re.split(clause_break, parts[position + 1], maxsplit=1,
+                                            flags=re.I)[0]
+                if re.search(r"\b(?:not|never|cannot|instead of|rather than)\b", role, re.I):
+                    continue
+                if purpose_terms <= answer_terms(role):
+                    candidates.append((int(purpose_terms <= answer_terms(direct_role)), -rank,
+                                       -position, match.group(1)))
+    return max(candidates)[-1] if candidates else ABSTAIN
+
+
 def nearby_two_part_answer(question, hits, retriever):
     """Find a shared symbol and influence in a nearby chunk of a topical PEP."""
     clauses = re.split(r",?\s+and\s+(?:what|which|how|why)\b", question, maxsplit=1, flags=re.I)
@@ -191,6 +252,9 @@ def nearby_two_part_answer(question, hits, retriever):
 
 def answer_extractive(question, hits, retriever):
     """Baseline with no LLM: select a short passage near the top of the retrieval list."""
+    key_answer = configuration_key_answer(question, hits)
+    if key_answer is not None:
+        return key_answer
     q = set(tokens(question))
     q_terms = answer_terms(question)
     # A first-action release needs an explicit attribution, not just a

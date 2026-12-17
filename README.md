@@ -41,13 +41,15 @@ The current figures use the default BM25 retriever and extractive answer selecto
 |---|---:|---:|
 | Evidence retrieved in top five | 34/40 | 7/8 |
 | Original baseline: regex evidence in answer | 16/40 | — |
-| Current: regex evidence in answer | 25/40 | 7/8 |
+| Current: regex evidence in answer | 25/40 | 6/8 |
 | Abstained on unanswerable questions | 5/5 | 2/2 |
 | Abstained on answerable questions | 2/40 | 1/8 |
 
 Separately, the [source-based manual audit](results/q01-q40_audit.md) grades **27/40** development answers Complete. This grade evaluates the answer to the question, while the regex score only checks whether expected text appears.
 
 The regression questions were originally held out, but their failures were inspected while improving answer selection. They are **not** an untouched estimate of future performance. One answerable regression question abstains because its evidence falls outside the top five chunks. The lexical faithfulness judge gets 7/18 labeled cases right; its result should not be treated as proof that an answer is correct. See [WRITEUP.md](WRITEUP.md) for the failure analysis.
+
+The configuration-key question in the regression set illustrates a limitation of the evidence proxy: its regex expects an assignment fragment (`requires = \[`), while the extractive answer correctly gives only the requested key, `requires`. That answer is recorded as a regex miss, reducing the regression evidence score from 7/8 to 6/8 even though the answer itself improved. The question, regex, and scoring rule are unchanged.
 
 ### What the metrics mean
 
