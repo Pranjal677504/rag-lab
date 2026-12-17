@@ -1,0 +1,9 @@
+{
+  "frozen_at_utc": "2026-12-17T11:23:56.392235+00:00",
+  "question_file": "eval/fresh2_questions.jsonl",
+  "question_sha256": "5d01d48edba474447fcc3ad4018422218aba0bb3efb7bab89c31c9cb1afab821",
+  "extractor_sha256": "e0422920c70fbc354c0f6bdd5f27dd0b01f81f2d070e376b92005e9545a0f761",
+  "corpus_sha256": "38cb8bb088b8776b6e8cca1c52a072bc7be00c747cdeed1969746a691f07d38f",
+  "answerable": 20,
+  "unanswerable": 5
+}
