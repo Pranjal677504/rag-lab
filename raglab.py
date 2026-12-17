@@ -240,6 +240,36 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # A rule for every branch belongs to the named construct's section. Keep
+    # short linking words in its name, since they can distinguish sections.
+    branch_question = re.search(
+        r"^\s*what\s+(.+?)\s+rule\s+must\s+every\s+(\w+)\s+of\s+"
+        r"(?:an?\s+|the\s+)?(.+?)\s+obey\?\s*$", question, re.I)
+    if branch_question and hits:
+        topic, branch, construct = branch_question.groups()
+        normalize = lambda phrase: {
+            word[:-1] if len(word) > 3 and word.endswith("s") else word
+            for word in re.findall(r"[a-z0-9]+", phrase.lower())}
+        construct_terms = normalize(construct)
+        topic_terms = {term[:-3] if term.endswith("ing") else term for term in answer_terms(topic)}
+        branch_terms = ({"branch", "subpattern", "alternative", "arm"}
+                        if branch.lower() in {"branch", "subpattern", "alternative", "arm"}
+                        else {branch.lower()})
+        checked = 0
+        for chunk in retriever.chunks:
+            if chunk["doc"] != hits[0]["doc"]:
+                continue
+            checked += 1
+            if checked > 64:
+                break
+            if not construct_terms <= normalize(chunk["section"]):
+                continue
+            for sentence in sentences(chunk["text"]):
+                if (sentence[-1] in ".!?" and re.match(r"^(?:each|every|all)\b", sentence, re.I)
+                        and branch_terms & answer_terms(" ".join(sentence.split()[:5]))
+                        and re.search(r"\b(?:must|shall|required|needs? to)\b", sentence, re.I)
+                        and topic_terms <= answer_terms(sentence)):
+                    return sentence
     # A precedence comparison with two groups needs both ordering relations
     # from one complete sentence, rather than a high-scoring one-sided rule.
     precedence_question = re.search(

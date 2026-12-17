@@ -269,6 +269,17 @@ class RetrievalTests(unittest.TestCase):
         self.assertIn("more tightly than a comma", answer)
         self.assertIn("less tightly than all other operators", answer)
 
+    def test_every_named_pattern_branch_binds_same_names(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "f19")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertFalse(any("Each subpattern must bind the same set of names." in hit["text"] for hit in hits))
+        answer = R.answer_extractive(question, hits, ret)
+        self.assertEqual(answer, "Each subpattern must bind the same set of names.")
+        self.assertNotIn("a given name may be bound only once", answer)
+
     def test_answer_names_expression_and_explains_delegation(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What new expression lets a generator hand off part of its work to another generator?"
