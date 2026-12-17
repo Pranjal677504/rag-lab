@@ -240,6 +240,30 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # A precedence comparison with two groups needs both ordering relations
+    # from one complete sentence, rather than a high-scoring one-sided rule.
+    precedence_question = re.search(
+        r"^\s*how\s+does\s+(?:the\s+)?precedence\s+of\s+(.+?)\s+compare\s+with\s+"
+        r"(.+?)\s+and\s+(.+?)\?\s*$", question, re.I)
+    if precedence_question:
+        operator, first_group, second_group = (answer_terms(part) for part in precedence_question.groups())
+        relation = re.compile(
+            r"\b(more|higher|greater|tighter|less|lower|weaker|looser)\b"
+            r"(?:\s+\w+){0,2}\s+than\b", re.I)
+        higher = {"more", "higher", "greater", "tighter"}
+        for hit in hits:
+            for sentence in sentences(hit["text"]):
+                if sentence[-1] not in ".!?" or not operator <= answer_terms(sentence):
+                    continue
+                relations = list(relation.finditer(sentence))
+                for left, right in zip(relations, relations[1:]):
+                    if (left.group(1).lower() in higher) == (right.group(1).lower() in higher):
+                        continue
+                    left_group = answer_terms(sentence[left.end():right.start()])
+                    right_group = answer_terms(sentence[right.end():])
+                    if ((first_group <= left_group and second_group <= right_group)
+                            or (second_group <= left_group and first_group <= right_group)):
+                        return sentence
     # Tie an exception to the operation and object in the question. A separate
     # explicit if-clause must describe that object, not a nearby condition.
     error_question = re.search(r"^\s*what\s+(?:error|exception)\s+is\s+raised\s+on\s+(.+?)\?\s*$",

@@ -259,6 +259,16 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(answer, "FrozenInstanceError")
         self.assertNotIn("ValueError", answer)
 
+    def test_precedence_answer_preserves_both_comparisons(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "f14")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        answer = R.answer_extractive(question, hits, ret)
+        self.assertIn("more tightly than a comma", answer)
+        self.assertIn("less tightly than all other operators", answer)
+
     def test_answer_names_expression_and_explains_delegation(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What new expression lets a generator hand off part of its work to another generator?"
