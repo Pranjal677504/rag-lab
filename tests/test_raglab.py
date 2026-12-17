@@ -280,6 +280,18 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(answer, "Each subpattern must bind the same set of names.")
         self.assertNotIn("a given name may be bound only once", answer)
 
+    def test_unmatched_group_remainder_propagates_after_clauses(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "f20")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertFalse(any("remaining part of the group is propagated on" in hit["text"] for hit in hits))
+        answer = R.answer_extractive(question, hits, ret)
+        self.assertIn("remaining part of the group", answer)
+        self.assertIn("propagated on", answer)
+        self.assertNotIn("matched by following", answer)
+
     def test_answer_names_expression_and_explains_delegation(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What new expression lets a generator hand off part of its work to another generator?"

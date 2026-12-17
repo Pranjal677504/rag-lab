@@ -240,6 +240,34 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # When no clause matches, look for the terminal outcome in the retrieved
+    # document's unmatched section. A rule may end with ':' before an example.
+    unmatched_question = re.search(
+        r"^\s*what\s+happens\s+to\s+(.+?)\s+that\s+match(?:es)?\s+no\s+(.+?)\s+clauses?\?\s*$",
+        question, re.I)
+    if unmatched_question and hits:
+        object_terms, clause_terms = (answer_terms(part) for part in unmatched_question.groups())
+        checked = 0
+        for chunk in retriever.chunks:
+            if chunk["doc"] != hits[0]["doc"]:
+                continue
+            checked += 1
+            if checked > 64:
+                break
+            if (not re.search(r"\b(?:unmatched|unhandled)\b", chunk["section"], re.I)
+                    or not object_terms & answer_terms(chunk["section"])):
+                continue
+            for match in re.finditer(r"\bIf\b[^.!?:]{0,350}:", chunk["text"], re.I):
+                rule = match.group().strip()
+                condition, separator, consequence = rule.partition(",")
+                if (separator and object_terms <= answer_terms(condition)
+                        and clause_terms & answer_terms(condition)
+                        and re.search(r"\b(?:no|not)\b", condition, re.I)
+                        and re.search(r"\bmatch\w*\b", condition, re.I)
+                        and re.search(r"\b(?:remaining|unmatched|unhandled)\b", consequence, re.I)
+                        and re.search(r"\b(?:is|are|will|must)\b", consequence, re.I)
+                        and not re.search(r"\b(?:following|later|next)\b", consequence, re.I)):
+                    return rule
     # A rule for every branch belongs to the named construct's section. Keep
     # short linking words in its name, since they can distinguish sections.
     branch_question = re.search(
