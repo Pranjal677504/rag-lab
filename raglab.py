@@ -240,6 +240,26 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # For a dotted attribute question, prefer a prose definition that names
+    # both the owner and attribute. It may be outside the retrieved top five.
+    dotted = set(re.findall(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b", question))
+    if len(dotted) == 1 and hits:
+        owner, member = map(re.escape, next(iter(dotted)))
+        definition = re.compile(
+            rf"\b{owner}\b.{{0,120}}\b{member}\b.{{0,12}}\battribute\b"
+            r".{0,120}\b(?:holds?|contains?|stores?|represents?|means?|is)\b", re.I)
+        dotted_definition = re.compile(
+            rf"\b{owner}\.{member}\b.{{0,80}}\b(?:holds?|contains?|stores?|represents?|means?|is)\b", re.I)
+        checked = 0
+        for chunk in retriever.chunks:
+            if chunk["doc"] != hits[0]["doc"]:
+                continue
+            checked += 1
+            if checked > 64:
+                break
+            for sentence in sentences(chunk["text"]):
+                if sentence[-1] in ".!?" and (definition.search(sentence) or dotted_definition.search(sentence)):
+                    return sentence
     # A question about several string choices needs a complete parameter
     # annotation. The first retrieved passage may introduce the type with only
     # one value, so look for a multi-value example in that same document.

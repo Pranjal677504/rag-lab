@@ -208,6 +208,20 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(R.answer_extractive(question, hits, ret),
                          "In the face of ambiguity, refuse the temptation to guess.")
 
+    def test_answer_defines_frozen_dotted_attribute(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "f05")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertEqual(hits[0]["doc"], "pep-0380")
+        self.assertFalse(any("or None if there are no arguments" in hit["text"] for hit in hits))
+        answer = R.answer_extractive(question, hits, ret)
+        self.assertIn("``StopIteration`` exception", answer)
+        self.assertIn("``value`` attribute", answer)
+        self.assertIn("holds its first argument, or None if there are no arguments", answer)
+        self.assertNotIn("yield from", answer)
+
     def test_answer_names_expression_and_explains_delegation(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What new expression lets a generator hand off part of its work to another generator?"
