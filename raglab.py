@@ -240,6 +240,39 @@ def answer_extractive(question, hits, retriever):
         question.lower())
     weights = {t: max((retriever.idf.get(raw, 0) for raw in q if t in answer_terms(raw)), default=0)
                for t in q_terms}
+    # Tie an exception to the operation and object in the question. A separate
+    # explicit if-clause must describe that object, not a nearby condition.
+    error_question = re.search(r"^\s*what\s+(?:error|exception)\s+is\s+raised\s+on\s+(.+?)\?\s*$",
+                               question, re.I)
+    if error_question:
+        action_target = re.split(r"\s+(?:to|of)\s+", error_question.group(1), maxsplit=1)
+        if len(action_target) == 2:
+            action, target = action_target
+            action_terms = answer_terms(action)
+            if "assign" in action.lower():
+                action_terms.add("setattr")
+            if "delet" in action.lower():
+                action_terms.add("delattr")
+            target_terms = answer_terms(target)
+            error_cands = []
+            for rank, hit in enumerate(hits):
+                parts = sentences(hit["text"])
+                for i, sentence in enumerate(parts):
+                    errors = re.findall(r"\b[A-Z][A-Za-z_]*(?:Error|Exception)\b", sentence)
+                    if not errors:
+                        continue
+                    if re.match(r"^If\b", sentence, re.I):
+                        clause = re.split(r",\s*(?:then\s*)?|\bthen\b", sentence, maxsplit=1, flags=re.I)[0]
+                        if not target_terms & answer_terms(clause):
+                            continue
+                    context = " ".join(parts[max(0, i - 2):i + 1])
+                    action_match = action_terms & answer_terms(context)
+                    target_match = target_terms & answer_terms(context + " " + hit["section"] + " " +
+                                                               hit["index_text"].split(". ")[0])
+                    if action_match and len(target_match) >= min(2, len(target_terms)):
+                        error_cands.extend((len(target_match), len(action_match), -rank, error) for error in errors)
+            if error_cands:
+                return max(error_cands)[-1]
     # For an object-kind compatibility question, require an acceptance rule
     # about that object and the expected interface, with its condition stated.
     acceptance_question = re.search(

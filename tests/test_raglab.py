@@ -247,6 +247,18 @@ class RetrievalTests(unittest.TestCase):
             self.assertIn(term, answer)
         self.assertNotIn("runtime implementation", answer)
 
+    def test_frozen_assignment_uses_its_own_exception(self):
+        records = [json.loads(line) for line in (ROOT / "eval/fresh_questions.jsonl").read_text().splitlines()]
+        question = next(record["question"] for record in records if record["id"] == "f13")
+        ret = R.Retriever(R.load_chunks(), "bm25")
+        hits = ret.search(question)
+        self.assertEqual(len(hits), 5)
+        self.assertIn("FrozenInstanceError", hits[0]["text"])
+        self.assertIn("ValueError", hits[1]["text"])
+        answer = R.answer_extractive(question, hits, ret)
+        self.assertEqual(answer, "FrozenInstanceError")
+        self.assertNotIn("ValueError", answer)
+
     def test_answer_names_expression_and_explains_delegation(self):
         ret = R.Retriever(R.load_chunks(), "bm25")
         question = "What new expression lets a generator hand off part of its work to another generator?"
