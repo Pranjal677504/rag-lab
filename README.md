@@ -51,6 +51,12 @@ The regression questions were originally held out, but their failures were inspe
 
 The configuration-key question in the regression set illustrates a limitation of the evidence proxy: its regex expects an assignment fragment (`requires = \[`), while the extractive answer correctly gives only the requested key, `requires`. That answer is recorded as a regex miss, reducing the regression evidence score from 7/8 to 6/8 even though the answer itself improved. The question, regex, and scoring rule are unchanged.
 
+### Fresh2 prospective evaluation
+
+The untouched as-frozen [Fresh2 report](results/fresh2_frozen_report.md) uses the extractor at commit `4610b45`: gold-PEP evidence appeared in the top five for **17/20** answerable questions, **6/20** answers matched the evidence regex, **5/20** answers were manually Complete, and **3/5** unanswerable questions received correct abstentions. Retrieval hits and regex matches are proxies, separate from manual correctness.
+
+The earlier [seen-question regression](results/fresh_regression_v2_report.md) reached **20/20** manually Complete answers and **5/5** correct abstentions after those questions informed extractor changes. The current main extractor changed after the Fresh2 freeze, so Fresh2 measures the pinned extractor, not current main.
+
 ### What the metrics mean
 
 - **Hit@k:** at least one of the top `k` chunks comes from the reference PEP and matches its evidence regex.
