@@ -1,0 +1,25 @@
+{"id":"f2a01","grade":"Wrong","source_doc":"pep-0318","reason":"Discusses stacked decorators but never gives the bottom-to-top application order stated in PEP 318."}
+{"id":"f2a02","grade":"Wrong","source_doc":"pep-0380","reason":"Describes a design debate, not the rule: close the subiterator if possible, then raise GeneratorExit if that succeeds."}
+{"id":"f2a03","grade":"Wrong","source_doc":"pep-0405","reason":"Explains how pyvenv.cfg is found and scanned, but not that home identifies the directory of the creating Python executable."}
+{"id":"f2a04","grade":"Wrong","source_doc":"pep-0440","reason":"Gives development-release ordering relative to alphas, not post-release ordering after its release and before the next release."}
+{"id":"f2a05","grade":"Complete","source_doc":"pep-0484","reason":"States that cast returns the expression unchanged at runtime and neither checks nor converts its value."}
+{"id":"f2a06","grade":"Partial","source_doc":"pep-0498","reason":"Identifies the str, repr, and ascii conversions, but omits that they happen before format is called."}
+{"id":"f2a07","grade":"Complete","source_doc":"pep-0526","reason":"States that local variable annotations are not evaluated, directly answering the runtime question."}
+{"id":"f2a08","grade":"Wrong","source_doc":"pep-0544","reason":"Discusses explicit protocol subclassing rules but omits the stated reason: preserving transitivity of subtyping."}
+{"id":"f2a09","grade":"Wrong","source_doc":"pep-0557","reason":"Describes make_dataclass rather than when inherited and own fields are added or which repeated definition wins."}
+{"id":"f2a10","grade":"Wrong","source_doc":"pep-0572","reason":"Discusses a comprehension restriction and lambda scope, but does not say the assignment target binds in the containing scope."}
+{"id":"f2a11","grade":"Wrong","source_doc":"pep-0585","reason":"Gives a workaround using __origin__ instead of the requested TypeError for both isinstance and issubclass with list[str]."}
+{"id":"f2a12","grade":"Wrong","source_doc":"pep-0589","reason":"Says TypedDict cannot be used in isinstance tests, but does not identify a runtime TypedDict value as a regular dictionary."}
+{"id":"f2a13","grade":"Complete","source_doc":"pep-0593","reason":"Explicitly states that flattened Annotated metadata starts with the innermost annotation."}
+{"id":"f2a14","grade":"Abstained","source_doc":"pep-0604","reason":"Returned NOT IN DOCUMENTS despite PEP 604 stating that union member order does not matter for equality."}
+{"id":"f2a15","grade":"Complete","source_doc":"pep-0612","reason":"States that Concatenate[X, Y, P] prepends two positional-only parameters to P; the syntax identifies them as X and Y."}
+{"id":"f2a16","grade":"Wrong","source_doc":"pep-0621","reason":"Gives the separate rule about a field specified both statically and dynamically, not the unconditional error when name appears in dynamic."}
+{"id":"f2a17","grade":"Wrong","source_doc":"pep-0634","reason":"Says duplicate mapping keys raise ValueError generally, contradicting the syntax-error case for all-literal key patterns."}
+{"id":"f2a18","grade":"Abstained","source_doc":"pep-0646","reason":"Returned NOT IN DOCUMENTS despite PEP 646 stating TypeVarTuple must be unpacked with a star."}
+{"id":"f2a19","grade":"Wrong","source_doc":"pep-0654","reason":"Discusses ExceptionGroup clause independence but does not say mixing except and except* in one try statement is a SyntaxError."}
+{"id":"f2a20","grade":"Complete","source_doc":"pep-0655","reason":"Correctly maps Required to __required_keys__ and NotRequired to __optional_keys__."}
+{"id":"f2u01","grade":"Correct abstention","source_doc":null,"reason":"Returned NOT IN DOCUMENTS; the checked-in PEPs do not provide the requested measured CPython peak-memory byte count."}
+{"id":"f2u02","grade":"Correct abstention","source_doc":null,"reason":"Returned NOT IN DOCUMENTS; the checked-in PEPs do not mandate a numeric timeout for a build backend hook."}
+{"id":"f2u03","grade":"Correct abstention","source_doc":null,"reason":"Returned NOT IN DOCUMENTS; the checked-in PEPs do not identify a CPython opcode for OR-pattern branch selection."}
+{"id":"f2u04","grade":"Unsupported answer","source_doc":null,"reason":"Returns prose about post-releases of release candidates, which does not name a sorting algorithm used by pip."}
+{"id":"f2u05","grade":"Unsupported answer","source_doc":null,"reason":"Returns TypedDict runtime key-set behavior, which does not identify any mypy command-line flag."}
