@@ -830,14 +830,38 @@ def answer_llm(question, hits):
 
 # ---------- faithfulness ----------
 def supported_lexical(claim, context, threshold=0.7):
-    """Supported if one 2-sentence window covers most claim words and every number."""
+    """Require lexical coverage and matching predicate polarity in a local clause."""
+    def negated_targets(text):
+        targets = set()
+        for cue in re.finditer(r"\b(?:not|never|cannot)\b|n['’]t\b", text, re.I):
+            following = re.findall(r"[a-z][a-z0-9]*", text[cue.end():].lower())
+            if following and following[0] == "only":
+                continue
+            for word in following:
+                if word not in {"a", "an", "the", "be", "been", "being", "do",
+                                "does", "did", "have", "has", "had", "will"}:
+                    targets.update(answer_terms(word))
+                    break
+        return targets
+
     c = set(tokens(claim))
+    claim_terms = answer_terms(claim) - {"not", "never", "cannot"}
+    claim_negated = bool(negated_targets(claim))
     sents = sentences(context) or [context]
     for i in range(len(sents)):
-        window = set(tokens(" ".join(sents[i:i + 2])))
+        pair = sents[i:i + 2]
+        window = set(tokens(" ".join(pair)))
         nums_ok = all(t in window for t in c if t.isdigit())
         if c and nums_ok and len(c & window) / len(c) >= threshold:
-            return True
+            clauses = [part.strip() for sentence in pair for part in re.split(
+                r"[;:]|\s*,?\s+\b(?:but|and)\b\s+(?=(?:the|a|an)\s+\w+|"
+                r"(?:does?|did|is|are|was|were|will|can|has|have)\b)",
+                sentence, flags=re.I) if part.strip()]
+            scores = [len(claim_terms & answer_terms(part)) for part in clauses]
+            best = max(scores)
+            for part, score in zip(clauses, scores):
+                if score == best and bool(negated_targets(part) & claim_terms) == claim_negated:
+                    return True
     return False
 
 

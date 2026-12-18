@@ -431,6 +431,19 @@ class EvaluationDataTests(unittest.TestCase):
 
 
 class JudgeTests(unittest.TestCase):
+    def test_lexical_judge_distinguishes_negated_valve_claims(self):
+        opens = "The silver valve opens when pressure rises."
+        does_not_open = "The silver valve does not open when pressure rises."
+        for context, claim, expected in (
+            (opens, opens, True),
+            (opens, does_not_open, False),
+            (does_not_open, opens, False),
+            (does_not_open, does_not_open, True),
+            (opens + " The red light does not blink.", opens, True),
+        ):
+            with self.subTest(context=context, claim=claim):
+                self.assertEqual(R.supported_lexical(claim, context), expected)
+
     def test_llm_judge_requires_exact_verdict(self):
         with patch.object(R, "llm", return_value="SUPPORTED"):
             self.assertTrue(R.supported_llm("claim", "context"))

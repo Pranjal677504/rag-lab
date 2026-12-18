@@ -28,4 +28,4 @@ Evidence in answer is a regex proxy, not a semantic correctness score.
 
 | judge | verbatim | paraphrase | negation | number_swap | entity_swap | addition | total |
 |---|---|---|---|---|---|---|---|
-| lexical | 3/3 | 0/4 | 1/4 | 1/2 | 0/3 | 2/2 | 7/18 |
+| lexical | 3/3 | 0/4 | 4/4 | 1/2 | 0/3 | 2/2 | 10/18 |
