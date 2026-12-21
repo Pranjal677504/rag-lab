@@ -1,0 +1,40 @@
+{
+  "frozen_at_utc": "2026-12-21T16:50:42.160406+00:00",
+  "question_file": "eval/fresh4_questions.jsonl",
+  "question_sha256": "12b4c5950e2a2673655907ceb99f120b4076e6e440295d32f5d3b7b552d25ba2",
+  "corpus_sha256": "38cb8bb088b8776b6e8cca1c52a072bc7be00c747cdeed1969746a691f07d38f",
+  "raglab_sha256": "2197fe2fa5a948222957bd88ad9a8db1868e81e00eb7d37a5b645cec80c2f8df",
+  "evidence_coverage_sha256": "e3b9e45341c5c4c1506152ef1c5f5c419f46f4e94ac02487cf9994f9b0671b9b",
+  "selectors": {
+    "baseline": "raglab.py",
+    "candidate": "evidence_coverage.py"
+  },
+  "answerable": 20,
+  "unanswerable": 5,
+  "retrieval": {
+    "method": "bm25",
+    "top_k": 5,
+    "chunk_words": 200,
+    "overlap_words": 40,
+    "title_prefix": true
+  },
+  "corpus_hash_rule": "SHA-256 of each sorted pep-*.rst filename, NUL, and file bytes",
+  "validation": {
+    "unique_ids": 25,
+    "exact_support_quotes": 20,
+    "reference_regex_matches": 20,
+    "gold_quote_regex_matches": 20,
+    "gold_document_regex_matches": 20,
+    "unanswerable_corpus_absence_reviews": 5,
+    "prior_questions_reviewed": 130,
+    "saved_answer_rows_reviewed": 255,
+    "prior_fact_duplicates_found": 0,
+    "unanswerable_absence_notes": {
+      "f4u01": "No fixed character maximum for a one-line docstring is prescribed.",
+      "f4u02": "No checksum algorithm is mandated for the metadata directory.",
+      "f4u03": "The warning is tied to garbage collection, with no elapsed-millisecond requirement.",
+      "f4u04": "The positional count depends on the class __match_args__ length; no fixed universal bound is stated.",
+      "f4u05": "The @final rule gives no mandated runtime exception for an override."
+    }
+  }
+}
