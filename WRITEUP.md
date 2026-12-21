@@ -20,3 +20,17 @@ RAG Lab answers questions over 30 checked-in Python Enhancement Proposals. It sp
 The claim score comes from one manual review of the saved passages. The 18 labeled judge cases separately probe whether an automated judge recognizes support. The lexical judge got 10 right and missed all four paraphrases. Future evaluation should measure both claim support and coverage of the requested facts on new questions, with particular attention to answers that need a qualifier from another passage.
 
 [Retrieval and faithfulness results](results/fresh2_faithfulness.md) · [Per-question correctness review](results/fresh2_frozen_report.md)
+
+## Fresh4 first-run comparison
+
+The frozen Fresh4 run gave both selectors the same BM25 top-five passages for each question. The gold PEP appeared in the top five for **20/20** answerable questions. [The Fresh4 report](results/fresh4_report.md) grades the saved raw answers and lists every improvement and regression.
+
+| Fresh4 measure | Baseline (default) | `--evidence-coverage` (experimental) |
+|---|---:|---:|
+| Answerable: Complete / Partial / Wrong / Abstained | 10 / 4 / 6 / 0 | 0 / 0 / 3 / 17 |
+| Correct unanswerable abstentions | 2/5 | 5/5 |
+| Returned answers with passage-supported factual claims | 23/23 | 3/3 |
+
+The last row counts **answers** whose literal factual claims are supported by their five saved passages. It is separate from Fresh2's **55/56 claim-level faithfulness** score, which grades individual factual claims. Passage support does not establish that a reply answers the question: Fresh4's experimental selector returned three supported but wrong or off-topic answers.
+
+The baseline remains the default because it produced ten Complete answers and no answerable abstentions, while the experimental selector produced no Complete answers and abstained on 17 answerable questions. The experimental selector correctly abstained on all five unanswerable questions, compared with two for the baseline, but that gain did not offset its missed supported answers. The `--evidence-coverage` option remains available for further testing. [Saved Fresh4 outputs](results/fresh4_outputs.jsonl)

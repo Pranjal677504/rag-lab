@@ -25,7 +25,7 @@ The example answers `@runtime_checkable` and lists five retrieved PEP sections b
 
 ## Experimental offline evidence coverage
 
-Use `python ask.py --evidence-coverage "What must a build backend do if project metadata lists name in dynamic?"` to run the opt-in selector on the same BM25 top-five passages. The normal `ask.py` command keeps its existing behavior. The experimental path prints its answer and supporting passages; its Python API, `evidence_coverage.select_answer(question, hits)`, also returns each requested part's passage rank, document, section, and exact span offsets. It abstains when a part lacks direct support or supported passages conflict. This is a rule-based candidate for comparison, not a measured replacement for the saved scores.
+Use `python ask.py --evidence-coverage "What must a build backend do if project metadata lists name in dynamic?"` to run the opt-in selector on the same BM25 top-five passages. The normal `ask.py` command keeps the baseline selector as the default. The experimental path prints its answer and supporting passages; its Python API, `evidence_coverage.select_answer(question, hits)`, also returns each requested part's passage rank, document, section, and exact span offsets. It abstains when a part lacks direct support or supported passages conflict. The first-run Fresh4 comparison below measures this experimental selector on frozen questions.
 
 ## Run the offline evaluation
 
@@ -62,6 +62,12 @@ In the pinned Fresh2 run at commit `4610b45`, a passage from the gold PEP matche
 
 The earlier [seen-question regression](results/fresh_regression_v2_report.md) reached **20/20** manually Complete answers and **5/5** correct abstentions after those questions informed extractor changes. The current main extractor changed after the Fresh2 freeze, so Fresh2 measures the pinned extractor, not current main.
 
+### Fresh4 prospective comparison
+
+The [first-run Fresh4 report](results/fresh4_report.md) compares the fixed baseline and `--evidence-coverage` selectors on identical BM25 top-five passages. The gold PEP was retrieved for **20/20** answerable questions. Manual grading found **10/20 Complete** baseline answers versus **0/20 Complete** experimental answers; the baseline abstained on **0/20** answerable questions versus **17/20** for the experimental selector. Correct abstentions on the five unanswerable questions were **2/5** and **5/5**, respectively. The baseline stays the default because it answered substantially more of the answerable questions; `--evidence-coverage` remains experimental.
+
+Among returned answers, **23/23** baseline and **3/3** experimental responses contained literal factual claims supported by their own five passages. These are **answer-level passage-support counts**, not Fresh2's **55/56 individually graded factual claims**. A passage-supported answer can still be off-topic or incomplete; the [saved Fresh4 outputs](results/fresh4_outputs.jsonl) and report record the per-question differences.
+
 ### What the metrics mean
 
 - **Hit@k:** at least one of the top `k` chunks comes from the reference PEP and matches its evidence regex.
@@ -69,6 +75,7 @@ The earlier [seen-question regression](results/fresh_regression_v2_report.md) re
 - **Evidence in answer:** the answer matches the reference regex. This proxy can miss valid paraphrases and accept irrelevant text with matching words.
 - **Abstention:** the answer is exactly `NOT IN DOCUMENTS`. Both missed answerable questions and correctly rejected unanswerable questions are reported.
 - **Answer faithfulness:** the share of factual claims supported by the retrieved passages. Fresh2 uses manual claim labels. The optional LLM run reports a separate automated sentence-level estimate.
+- **Fresh4 passage support:** the number of returned answers whose stated factual claims are supported by their saved passages, divided by the number of returned answers. Each answer is one unit, regardless of how many claims it contains; this is separate from answer correctness and from Fresh2's claim-level score.
 
 ## Optional: use an LLM
 
