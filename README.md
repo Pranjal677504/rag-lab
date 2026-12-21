@@ -23,6 +23,10 @@ The example answers `@runtime_checkable` and lists five retrieved PEP sections b
 3. Without an LLM, the extractor selects a short passage or abstains. With an LLM, the prompt requests answers grounded in numbered passages and citations.
 4. The evaluation checks retrieval, answer evidence, abstention, and the faithfulness judge separately.
 
+## Experimental offline evidence coverage
+
+Use `python ask.py --evidence-coverage "What must a build backend do if project metadata lists name in dynamic?"` to run the opt-in selector on the same BM25 top-five passages. The normal `ask.py` command keeps its existing behavior. The experimental path prints its answer and supporting passages; its Python API, `evidence_coverage.select_answer(question, hits)`, also returns each requested part's passage rank, document, section, and exact span offsets. It abstains when a part lacks direct support or supported passages conflict. This is a rule-based candidate for comparison, not a measured replacement for the saved scores.
+
 ## Run the offline evaluation
 
 ```bash

@@ -1,0 +1,26 @@
+{
+  "frozen_at_utc": "2026-12-21T10:15:37.641088+00:00",
+  "question_file": "eval/fresh3_questions.jsonl",
+  "question_sha256": "7b398018a5fc68cb8d0eb0758e128c370ac0fbad50ac3cdfed3400c1ce6b3d77",
+  "corpus_sha256": "38cb8bb088b8776b6e8cca1c52a072bc7be00c747cdeed1969746a691f07d38f",
+  "raglab_sha256": "2197fe2fa5a948222957bd88ad9a8db1868e81e00eb7d37a5b645cec80c2f8df",
+  "evidence_coverage_sha256": "dbec15c7b3d9141cb2c220603ec0cadf128353e1e8cebc48ad70b8dd5cd649c6",
+  "answerable": 20,
+  "unanswerable": 5,
+  "retrieval": {
+    "method": "bm25",
+    "top_k": 5,
+    "chunk_words": 200,
+    "overlap_words": 40,
+    "title_prefix": true
+  },
+  "corpus_hash_rule": "SHA-256 of each sorted pep-*.rst filename, NUL, and file bytes",
+  "validation": {
+    "unique_ids": 25,
+    "exact_support_quotes": 20,
+    "reference_regex_matches": 20,
+    "unanswerable_corpus_absence_reviews": 5,
+    "gold_quote_regex_matches": 20,
+    "gold_document_regex_matches": 20
+  }
+}
