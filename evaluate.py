@@ -1,19 +1,30 @@
-"""Run retrieval, answer and judge evaluations. Writes results/."""
+"""Run retrieval, answer and judge evaluations, or score the saved Fresh2 review."""
 import argparse, csv, hashlib, json, os, pathlib, random, re
 from collections import defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--llm", action="store_true", help="also generate and judge with the configured LLM")
+ap.add_argument("--dataset", choices=("dev", "heldout", "fresh2"), default="dev",
+                help="question set to evaluate, or fresh2 to score the saved manual review")
+args = ap.parse_args()
+root = pathlib.Path(__file__).resolve().parent
+if args.dataset == "fresh2":
+    if args.llm:
+        ap.error("--dataset fresh2 scores saved annotations and cannot be combined with --llm")
+    from eval.fresh2_faithfulness import render_report
+
+    try:
+        print(render_report(root), end="")
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    raise SystemExit(0)
 
 import raglab as R
 from eval.judge_cases import CASES
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--llm", action="store_true", help="also generate and judge with the configured LLM")
-ap.add_argument("--dataset", choices=("dev", "heldout"), default="dev",
-                help="question set to evaluate (default: dev)")
-args = ap.parse_args()
 if args.llm and not R.llm_available():
     raise SystemExit("Set LLM_BASE_URL and LLM_MODEL first (see README).")
 
-root = pathlib.Path(__file__).resolve().parent
 question_file = root / "eval" / ("heldout.jsonl" if args.dataset == "heldout" else "questions.jsonl")
 qs = [json.loads(line) for line in question_file.read_text().splitlines() if line.strip()]
 for q in qs:

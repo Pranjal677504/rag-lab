@@ -1,0 +1,101 @@
+{
+  "outputs_sha256": "c1e0b1f921a5835ffe4f3541e7ef349ae169a804bf4377b64557f1f18b52d308",
+  "answers": {
+    "f2a01": [
+      {"claim": "Comma-separated decorator syntax may look like multiple stacked decorators.", "verdict": "supported", "rank": 1, "quote": "it may even lead inexperienced readers to conclude that several decorators are being applied, as if they were stacked."},
+      {"claim": "Requiring parentheses clarifies the intent without adding grammar complications.", "verdict": "supported", "rank": 1, "quote": "Requiring parentheses here makes the (admittedly nonsensical) intent clear without imposing further restrictions and grammar complications."}
+    ],
+    "f2a02": [
+      {"claim": "The PEP records a debate over whether closing the delegating generator at a yield from should also finalize the subiterator.", "verdict": "supported", "rank": 1, "quote": "There was some debate as to whether explicitly finalizing the delegating generator by calling its ``close()`` method while it is suspended at a ``yield from`` should also finalize the subiterator."},
+      {"claim": "An argument against finalizing the subiterator was that it could be premature if other references to it exist.", "verdict": "supported", "rank": 1, "quote": "An argument against doing so is that it would result in premature finalization of the subiterator if references to it exist elsewhere."}
+    ],
+    "f2a03": [
+      {"claim": "The file lookup checks next to the Python executable and one directory above it.", "verdict": "supported", "rank": 2, "quote": "a ``pyvenv.cfg`` file is found either adjacent to the Python executable or one directory above it"},
+      {"claim": "A symlink to the executable is not dereferenced for this lookup.", "verdict": "supported", "rank": 2, "quote": "if the executable is a symlink, it is not dereferenced"},
+      {"claim": "The discovered file is scanned for key = value lines.", "verdict": "supported", "rank": 2, "quote": "this file is scanned for lines of the form ``key = value``."}
+    ],
+    "f2a04": [
+      {"claim": "PEP 440 changed PEP 386's order so top-level developmental releases sort before alphas.", "verdict": "supported", "rank": 1, "quote": "One key change in the version scheme in this PEP relative to that in :pep:`386` is to sort top level developmental releases like ``X.Y.devN`` ahead of alpha releases like ``X.Ya1``."},
+      {"claim": "The rationale cites projects' preference against putting development releases between release candidates and final releases.", "verdict": "supported", "rank": 1, "quote": "projects already using both development releases and alphas/betas/release candidates do not want their developmental releases sorted in between their release candidates and their final releases."}
+    ],
+    "f2a05": [
+      {"claim": "A runtime cast returns the expression unchanged.", "verdict": "supported", "rank": 1, "quote": "At runtime a cast always returns the expression unchanged"},
+      {"claim": "A runtime cast performs no type check.", "verdict": "supported", "rank": 1, "quote": "it does not check the type"},
+      {"claim": "A runtime cast performs no conversion or coercion.", "verdict": "supported", "rank": 1, "quote": "it does not convert or coerce the value."},
+      {"claim": "Casts differ from type comments.", "verdict": "supported", "rank": 1, "quote": "Casts differ from type comments (see the previous section)."}
+    ],
+    "f2a06": [
+      {"claim": "The !s, !r, and !a conversions are optional.", "verdict": "supported", "rank": 1, "quote": "The ``!s``, ``!r``, and ``!a`` conversions are not strictly required."},
+      {"claim": "F-strings allow arbitrary expressions.", "verdict": "supported", "rank": 1, "quote": "arbitrary expressions are allowed inside the f-strings"},
+      {"claim": "The example using !r is equivalent to calling repr(a) in the f-string.", "verdict": "supported", "rank": 1, "quote": ">>> f'{a!r}' \"'some string'\" Is identical to:: >>> f'{repr(a)}' \"'some string'\""},
+      {"claim": "A call to str() can replace !s.", "verdict": "supported", "rank": 1, "quote": "``!s`` can be replaced by calls to ``str()``"},
+      {"claim": "A call to ascii() can replace !a.", "verdict": "supported", "rank": 1, "quote": "``!a`` by calls to ``ascii()``."}
+    ],
+    "f2a07": [
+      {"claim": "Local variable annotations are not evaluated.", "verdict": "supported", "rank": 1, "quote": "Annotations for local variables will not be evaluated"},
+      {"claim": "The example annotating x with NonexistentName raises no error.", "verdict": "supported", "rank": 1, "quote": "def f(): x: NonexistentName # No error."}
+    ],
+    "f2a08": [
+      {"claim": "An ordinary ABC with at least one unimplemented abstract method is abstract.", "verdict": "supported", "rank": 1, "quote": "regular ABCs, where abstractness is simply defined by having at least one abstract method being unimplemented."},
+      {"claim": "Protocol classes must be explicitly marked.", "verdict": "supported", "rank": 1, "quote": "Protocol classes must be marked *explicitly*."}
+    ],
+    "f2a09": [
+      {"claim": "make_dataclass creates a dataclass named cls_name.", "verdict": "supported", "rank": 1, "quote": "Creates a new Data Class with name ``cls_name``"},
+      {"claim": "The new dataclass gets the fields given in fields.", "verdict": "supported", "rank": 1, "quote": "fields as defined in ``fields``"},
+      {"claim": "The new dataclass gets the base classes given in bases.", "verdict": "supported", "rank": 1, "quote": "base classes as given in ``bases``"},
+      {"claim": "The new dataclass is initialized with the given namespace.", "verdict": "supported", "rank": 1, "quote": "initialized with a namespace as given in ``namespace``."}
+    ],
+    "f2a10": [
+      {"claim": "The restriction discussed for comprehension bodies and filters applies only to assignment targets also used as comprehension iteration variables.", "verdict": "supported", "rank": 4, "quote": "For the comprehension body (the part before the first \"for\" keyword) and the filter expression (the part after \"if\" and before any nested \"for\"), this restriction applies solely to target names that are also used as iteration variables in the comprehension."},
+      {"claim": "A lambda in those positions introduces an explicit function scope.", "verdict": "supported", "rank": 1, "quote": "Lambda expressions appearing in these positions introduce a new explicit function scope"},
+      {"claim": "Assignment expressions inside those lambdas have no additional restriction from this rule.", "verdict": "supported", "rank": 1, "quote": "and hence may use assignment expressions with no additional restrictions."}
+    ],
+    "f2a11": [
+      {"claim": "A library can use __origin__ to get a parameterized generic's base type for an isinstance check.", "verdict": "supported", "rank": 2, "quote": "If a library is faced with a parameterized generic and would like to perform an ``isinstance()`` check using the base type, that type can be retrieved using the ``__origin__`` attribute on the parameterized generic."}
+    ],
+    "f2a12": [
+      {"claim": "A TypedDict type object cannot be used in isinstance checks such as isinstance(d, Movie).", "verdict": "supported", "rank": 1, "quote": "TypedDict type objects cannot be used in ``isinstance()`` tests such as ``isinstance(d, Movie)``."},
+      {"claim": "The reason given is that existing checks lack support for testing the types of individual dictionary values.", "verdict": "supported", "rank": 1, "quote": "The reason is that there is no existing support for checking types of dictionary item values"}
+    ],
+    "f2a13": [
+      {"claim": "The two Annotated examples with the same metadata in opposite orders compare unequal.", "verdict": "supported", "rank": 1, "quote": "Annotated[int, ValueRange(3, 10), ctype(\"char\")] != Annotated[ int, ctype(\"char\"), ValueRange(3, 10) ]"},
+      {"claim": "Nested Annotated types are flattened.", "verdict": "supported", "rank": 1, "quote": "Nested ``Annotated`` types are flattened"},
+      {"claim": "The flattened metadata starts with the innermost annotation.", "verdict": "supported", "rank": 1, "quote": "with metadata ordered starting with the innermost annotation"},
+      {"claim": "The nested example compares equal to the flat example with ValueRange before ctype.", "verdict": "supported", "rank": 1, "quote": "Annotated[Annotated[int, ValueRange(3, 10)], ctype(\"char\")] == Annotated[ int, ValueRange(3, 10), ctype(\"char\") ]"},
+      {"claim": "Duplicated annotations are preserved.", "verdict": "supported", "rank": 1, "quote": "Duplicated annotations are not removed"}
+    ],
+    "f2a15": [
+      {"claim": "The constructor example Y(a, 1) should resolve to Y[(q: int), int].", "verdict": "supported", "rank": 1, "quote": "Y(a, 1) # Should resolve to Y[(q: int), int]"},
+      {"claim": "The example's Y(a, 1).f should resolve to a callable (q: int) -> str.", "verdict": "supported", "rank": 1, "quote": "Y(a, 1).f # Should resolve to (q: int) -> str"},
+      {"claim": "Concatenate[X, Y, P] prepends two positional-only parameters to P.", "verdict": "supported", "rank": 1, "quote": "The semantics of ``Concatenate[X, Y, P]`` are that it represents the parameters represented by ``P`` with two positional-only parameters prepended."}
+    ],
+    "f2a16": [
+      {"claim": "A build backend must raise an error when a field is specified both statically and in dynamic.", "verdict": "supported", "rank": 1, "quote": "Build back-ends MUST raise an error if the metadata specifies a field statically as well as being listed in ``dynamic``."}
+    ],
+    "f2a17": [
+      {"claim": "A mapping pattern with duplicate keys is invalid.", "verdict": "supported", "rank": 2, "quote": "A mapping pattern may not contain duplicate key values."},
+      {"claim": "Duplicate keys in a mapping pattern raise ValueError without qualification.", "verdict": "unsupported", "rank": 2, "quote": "If all key patterns are literal patterns this is considered a syntax error; otherwise this is a runtime error and will raise ``ValueError``.", "reason": "Rank 1 gives the runtime rule in isolation. Rank 2 specifies a syntax error when all the keys are literal patterns, so the unqualified ValueError claim overgeneralizes."},
+      {"claim": "Matching key-value pairs uses the two-argument form of the subject's get() method.", "verdict": "supported", "rank": 1, "quote": "Key-value pairs are matched using the two-argument form of the subject's ``get()`` method."}
+    ],
+    "f2a19": [
+      {"claim": "Exceptions in an ExceptionGroup are assumed to be independent.", "verdict": "supported", "rank": 1, "quote": "the exceptions in an ``ExceptionGroup`` are assumed to be independent"},
+      {"claim": "Whether one exception appears should not affect handling of the others.", "verdict": "supported", "rank": 1, "quote": "the presence or absence of one of them should not impact handling of the others"},
+      {"claim": "Allowing an except* clause to change control flow through other clauses could let one exception affect how others are handled.", "verdict": "supported", "rank": 1, "quote": "the presence or absence of one of them should not impact handling of the others, as could happen if we allow an ``except*`` clause to change the way control flows through other clauses."}
+    ],
+    "f2a20": [
+      {"claim": "Required[] items are in the enclosing TypedDict's __required_keys__.", "verdict": "supported", "rank": 1, "quote": "An item marked with ``Required[]`` will always appear in the ``__required_keys__`` for its enclosing TypedDict."},
+      {"claim": "NotRequired[] items are in the enclosing TypedDict's __optional_keys__.", "verdict": "supported", "rank": 1, "quote": "an item marked with ``NotRequired[]`` will always appear in ``__optional_keys__``."},
+      {"claim": "In the Movie example, __required_keys__ is the frozenset containing title.", "verdict": "supported", "rank": 1, "quote": "assert Movie.__required_keys__ == frozenset({'title'})"},
+      {"claim": "In the Movie example, __optional_keys__ is the frozenset containing year.", "verdict": "supported", "rank": 1, "quote": "assert Movie.__optional_keys__ == frozenset({'year'})"}
+    ],
+    "f2u04": [
+      {"claim": "The PEP strongly discourages post-releases of pre-releases.", "verdict": "supported", "rank": 1, "quote": "Creating post-releases of pre-releases is strongly discouraged"},
+      {"claim": "The reason given is that such post-releases make version identifiers hard for people to parse.", "verdict": "supported", "rank": 1, "quote": "as it makes the version identifier difficult to parse for human readers."}
+    ],
+    "f2u05": [
+      {"claim": "NotRequired[] items are in the enclosing TypedDict's __optional_keys__.", "verdict": "supported", "rank": 1, "quote": "an item marked with ``NotRequired[]`` will always appear in ``__optional_keys__``."},
+      {"claim": "In the Movie example, __required_keys__ is the frozenset containing title.", "verdict": "supported", "rank": 1, "quote": "assert Movie.__required_keys__ == frozenset({'title'})"},
+      {"claim": "In the Movie example, __optional_keys__ is the frozenset containing year.", "verdict": "supported", "rank": 1, "quote": "assert Movie.__optional_keys__ == frozenset({'year'})"}
+    ]
+  }
+}

@@ -28,10 +28,11 @@ The example answers `@runtime_checkable` and lists five retrieved PEP sections b
 ```bash
 python evaluate.py                    # 40 answerable + 5 unanswerable development questions
 python evaluate.py --dataset heldout  # 8 answerable + 2 unanswerable regression questions
+python evaluate.py --dataset fresh2   # score the saved retrieval and manual faithfulness review
 python -m unittest discover -s tests -v
 ```
 
-The commands write [development results](results/results.md), [regression results](results/results_heldout.md), and per-question CSV files in `results/`. Running evaluation rewrites those checked-in result files. The development questions live in `eval/questions.jsonl`; the smaller regression set is in `eval/heldout.jsonl`.
+The development and regression commands regenerate their [development results](results/results.md), [regression results](results/results_heldout.md), and per-question CSV files. The Fresh2 command prints the [retrieval and faithfulness table](results/fresh2_faithfulness.md) from the saved run and reviewed labels. It checks the snapshot and quoted passages before scoring.
 
 ### Checked-in offline results
 
@@ -47,13 +48,13 @@ The current figures use the default BM25 retriever and extractive answer selecto
 
 Separately, the [source-based manual audit](results/q01-q40_audit.md) grades **27/40** development answers Complete. This grade evaluates the answer to the question, while the regex score only checks whether expected text appears.
 
-The regression questions were originally held out, but their failures were inspected while improving answer selection. They are **not** an untouched estimate of future performance. One answerable regression question abstains because its evidence falls outside the top five chunks. The current lexical faithfulness judge gets 10/18 labeled cases right; its result should not be treated as proof that an answer is correct. See [WRITEUP.md](WRITEUP.md) for the original baseline failure analysis.
+The regression questions were inspected while improving answer selection. One answerable regression question abstains because its evidence falls outside the top five chunks. The lexical judge gets 10/18 labeled cases right. See [the one-page write-up](WRITEUP.md) for what failed across the development and Fresh2 runs.
 
 The configuration-key question in the regression set illustrates a limitation of the evidence proxy: its regex expects an assignment fragment (`requires = \[`), while the extractive answer correctly gives only the requested key, `requires`. That answer is recorded as a regex miss, reducing the regression evidence score from 7/8 to 6/8 even though the answer itself improved. The question, regex, and scoring rule are unchanged.
 
 ### Fresh2 prospective evaluation
 
-The untouched as-frozen [Fresh2 report](results/fresh2_frozen_report.md) uses the extractor at commit `4610b45`: gold-PEP evidence appeared in the top five for **17/20** answerable questions, **6/20** answers matched the evidence regex, **5/20** answers were manually Complete, and **3/5** unanswerable questions received correct abstentions. Retrieval hits and regex matches are proxies, separate from manual correctness.
+In the pinned Fresh2 run at commit `4610b45`, a passage from the gold PEP matched the evidence regex in the top five for **17/20** answerable questions. A manual review found support for **55/56 factual claims (98.2%)** across the 20 returned answers, using only their saved passages. The correctness review graded **5/20** answerable responses Complete, and **3/5** unanswerable questions received correct abstentions. Both replies to unanswerable questions contained supported statements about a nearby topic. See the [faithfulness results](results/fresh2_faithfulness.md) and [correctness review](results/fresh2_frozen_report.md).
 
 The earlier [seen-question regression](results/fresh_regression_v2_report.md) reached **20/20** manually Complete answers and **5/5** correct abstentions after those questions informed extractor changes. The current main extractor changed after the Fresh2 freeze, so Fresh2 measures the pinned extractor, not current main.
 
@@ -63,7 +64,7 @@ The earlier [seen-question regression](results/fresh_regression_v2_report.md) re
 - **Doc hit@5:** at least one of the top five chunks comes from the reference PEP, whether or not it contains the specific evidence.
 - **Evidence in answer:** the answer matches the reference regex. This proxy can miss valid paraphrases and accept irrelevant text with matching words.
 - **Abstention:** the answer is exactly `NOT IN DOCUMENTS`. Both missed answerable questions and correctly rejected unanswerable questions are reported.
-- **Faithfulness:** for LLM answers, the share of answer sentences the LLM judge considers supported by retrieved context. Faithfulness does not establish that the answer addresses the question.
+- **Answer faithfulness:** the share of factual claims supported by the retrieved passages. Fresh2 uses manual claim labels. The optional LLM run reports a separate automated sentence-level estimate.
 
 ## Optional: use an LLM
 
@@ -87,7 +88,7 @@ When `LLM_BASE_URL` and `LLM_MODEL` are set, `ask.py` switches to LLM answers au
 | `data/` | 30 PEP documents from the [python/peps snapshot](https://github.com/python/peps/commit/627d51359373eac23c1d9af4fa1b486a4242b95d); see each PEP's copyright section for its public-domain or CC0 terms |
 | `raglab.py` | Chunking, retrieval, answer selection, LLM calls, and faithfulness judges |
 | `ask.py` | Command-line question answering and source listing |
-| `evaluate.py` | Retrieval comparisons, answer evaluation, and judge evaluation |
+| `evaluate.py` | Retrieval comparisons, answer evaluation, Fresh2 claim scoring, and judge evaluation |
 | `eval/` | Question sets and 18 labeled faithfulness judge cases |
 | `results/` | Checked-in reports and per-question outputs |
 | `tests/` | Offline unit tests run locally and in GitHub Actions |

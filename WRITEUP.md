@@ -1,40 +1,22 @@
 # What failed and why
 
-This documents the original baseline. The current offline code uses syntax-aware tokens, BM25 as its default retriever, and a short-passage extractive selector with abstention checks. See `results/results.md` and `results/results_heldout.md` for current scores.
+RAG Lab answers questions over 30 checked-in Python Enhancement Proposals. It splits the documents into overlapping passages, retrieves five with BM25, and selects an extractive answer or abstains. The Fresh2 evaluation fixed 20 answerable and five unanswerable questions against a pinned extractor before running it.
 
-**Setup.** 30 PEPs, 1,149 chunks, 40 answerable and 5 unanswerable questions. No neural embeddings or LLM were used for the numbers below.
+| Fresh2 measure | Result |
+|---|---:|
+| Gold evidence in the top five | 17/20 (85%) |
+| Factual claims supported by the retrieved passages | 55/56 (98.2%) |
+| Answerable questions graded Complete | 5/20 |
+| Correct abstentions on unanswerable questions | 3/5 |
 
-## 1. Retrieval: word-form mismatch (hybrid hit@5 = 33/40)
-"What **restriction** on **decorator** syntax was lifted?" ranked the PEP 614 answer chunk 277th. The abstract says "limitations" and "decorators", the title says "Restrictions", and the tokenizer does no stemming. Stripping plurals moved it to rank 3, and raised BM25 hit@5 from 0.85 to 0.93.
+**Retrieval missed the needed passage twice.** For example, the top-five passages omitted the rule that a TypeVarTuple must be unpacked. The regex counted a third miss because it expected “regular dictionary” for the TypedDict runtime question, while the top-ranked passage said “ordinary dictionary.” Manual inspection found answer-bearing evidence for 18/20. [Failure review](results/fresh2_failure_triage.md)
 
-*Caveat:* I added this fix after reading failures on these same questions, the gain is only 3 questions net, and the confidence intervals overlap. It needs a held-out set.
+**Answer selection often chose a neighboring rule.** For `name` in `dynamic`, PEP 621 requires the build backend to raise an error. The answer instead quoted the rule for a field declared both statically and dynamically. Its claim was supported, and the broad regex gave it credit, but it missed the requested rule. Across Fresh2, only 5 of 20 answerable responses were complete despite a high claim support rate.
 
-## 2. Retrieval: symbols and vocabulary
-The tokenizer drops punctuation, so `:=`, `~=`, `|` and `except*` are invisible or reduced to a common word. "Nickname of the := operator" has only "nickname" and "operator" to work with, and the answer says "walrus". One question ("Since this change, ...") is badly posed: it names no change. I kept it and count it as a miss.
+**Chunk boundaries could hide qualifiers.** One passage says duplicate mapping-pattern keys raise `ValueError`. Another retrieved passage specifies a syntax error when all keys are literals. The selected answer repeated the general wording and missed the exception. That claim was graded unsupported across the five passages.
 
-## 3. Generation: right chunk, wrong sentence (22 of 33 retrieval hits)
-The extractive baseline picks the sentence sharing the most rare words with the question, so it finds sentences *about* the topic rather than *answering* it. Asked how to make TypedDict keys optional, it replied that all keys must be present by default. Only 11 of 40 answers contained the evidence.
+**Abstention still let topical answers through.** Asked for a mypy command-line flag, the extractor returned TypedDict runtime details. Three of five unanswerable questions received correct abstentions.
 
-## 4. Abstention: confident on unanswerable questions (2/5 abstained)
-A two-shared-words threshold cannot tell topical overlap from an answer.
+The claim score comes from one manual review of the saved passages. The 18 labeled judge cases separately probe whether an automated judge recognizes support. The lexical judge got 10 right and missed all four paraphrases. Future evaluation should measure both claim support and coverage of the requested facts on new questions, with particular attention to answers that need a qualifier from another passage.
 
-## 5. Faithfulness judge: lexical overlap is worse than rejecting everything
-The word-overlap judge scored **7/18**. Rejecting every claim would score 11/18.
-
-| failure | score | why |
-|---|---|---|
-| paraphrase | 0/4 | correct claims use different words |
-| negation | 1/4 | adding "not" barely changes overlap |
-| entity swap | 0/3 | one wrong word out of many still clears 70% |
-
-Extractive answers are copied from the context, so an overlap judge would rate them faithful even when they answer the wrong question. **Faithfulness alone says nothing about correctness.**
-
-## Limits
-One author wrote the questions and judge cases with the documents in view. The evidence regexes are sometimes loose ("java") or strict. n = 40 is small.
-
-The latest local revision retains short answers such as "Readability counts," gives more weight to distinctive question terms, and abstains when retrieval supplies only generic overlap. Its evidence proxy is 16/40 on development and 7/8 on the earlier held-out set; unanswerable abstention is 5/5 and 2/2. The held-out failures were examined while making this revision, so these numbers are regression results. One answerable question now abstains because its evidence is outside the default top-five chunks.
-
-## Next
-1. Create a new untouched test set and manually grade its answers; the regex metric is only a proxy.
-2. Run `--llm` and compare its answer quality and faithfulness judge with the offline baseline and 18 judge traps.
-3. Expand the held-out set, especially unanswerable questions, before tuning abstention thresholds or adding a reranker.
+[Retrieval and faithfulness results](results/fresh2_faithfulness.md) · [Per-question correctness review](results/fresh2_frozen_report.md)
